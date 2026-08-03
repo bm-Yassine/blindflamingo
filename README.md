@@ -15,23 +15,13 @@ npm run dev
 
 One person runs the game and shares/points the screen; the game is fully offline and hot-seat — pass the helm between turns. Games auto-save, so you can close the tab and continue later.
 
-## Deploy it on the web
-
-It's a static site (no server, no database), so any static host works. On **Vercel**:
-
-1. Push this folder to GitHub.
-2. On vercel.com → **Add New → Project → Import** the repo. Vercel auto-detects Vite (a `vercel.json` is included so build = `npm run build`, output = `dist`). Hit **Deploy**.
-3. Every `git push` to `main` redeploys automatically — edit the code, push, and your live game updates.
 
 ## Install it as an app
 
-The site is a **PWA**, so it doubles as an installable app on phones and desktops — no app store, no extra cost. Open the deployed URL and:
-
+Open the URL and:
 - **iPhone/iPad (Safari):** Share → *Add to Home Screen*.
 - **Android (Chrome):** menu → *Install app* (or the install prompt).
 - **Desktop (Chrome/Edge):** the install icon in the address bar.
-
-Once installed it launches full-screen with its own icon and runs completely offline — the whole game, sounds and music are cached on first visit.
 
 ## What's inside
 
@@ -50,8 +40,8 @@ BlindFlamingo started as my C++ OOP class project at university (SFML version li
 This is the rebuilt, actually-playable version: TypeScript + Vite, no framework, all art procedural SVG, all sound effects synthesized WebAudio. No servers, no accounts. The only asset is the music: "Moonlit Lullaby for the Lost" (CC0) from opengameart.org.
 
 ## Roadmap / ideas
-
 - custom islands file (the C++ version had one!)
 - more maps, more captains, more penguins
 - online rooms so remote friends don't need a shared screen
+- more interactions and events between players
 - sharing your hand-drawn map at the end of a game — gallery of everyone's wrong maps
