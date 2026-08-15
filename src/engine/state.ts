@@ -10,19 +10,28 @@ export interface PlayerState {
   name: string;
   characterId: string;
   gold: number;
+  /** consumables, placeables and letters */
   items: string[];
+  /** permanent creatures on your boat (penguin, parrot, crab, cat) */
+  companions: string[];
+  /** permanent, purely decorative */
+  cosmetics: string[];
+  /** player ids this captain has a pact with (always symmetric) */
+  allies: number[];
+  /** turns banked by blue potions — yours, or an ally's */
+  extraTurns: number;
   islandId: string;
   /** own-turns until the character ability is ready (0 = ready) */
   abilityCooldown: number;
   /** kaelen: auto-win the next duel */
   gripArmed: boolean;
-  /** dravos: may sail one-way currents backwards this turn */
+  /** dravos / green potion: may sail one-way currents backwards this turn */
   stormstepArmed: boolean;
   /** the whirlpool grabbed the boat: next sail goes somewhere random */
   teleportNext: boolean;
   hasFlamingo: boolean;
-  /** cosmetic: a penguin decided to live on this player's boat */
-  penguinFriend: boolean;
+  /** duels won against other captains — bragging rights on the end screen */
+  duelsWon: number;
   /** per-wheel, per-segment landed counts (diminishing weights) */
   wheelHits: Record<WheelId, Record<string, number>>;
 }
@@ -33,6 +42,14 @@ export type TurnPhase =
   | 'review' // start of turn: inventory shown, pick a direction / use things
   | 'event'  // arrived, event animating or waiting for duel/shop input
   | 'after'; // event done: use item, respin with the coin, end turn
+
+export type HazardKind = 'trap' | 'decoy';
+
+export interface Hazard {
+  kind: HazardKind;
+  /** player id who left it there */
+  owner: number;
+}
 
 export interface GameState {
   screen: Screen;
@@ -45,10 +62,10 @@ export interface GameState {
   current: number;
   round: number;
   phase: TurnPhase;
-  /** islandId -> playerId who set a trap there */
-  traps: Record<string, number>;
-  /** pending extra turns for the current player (blue potion) */
-  extraTurns: number;
+  /** the current player's start-of-turn perks have already been handed out */
+  turnStarted: boolean;
+  /** islandId -> what someone left lying there */
+  hazards: Record<string, Hazard>;
   rngState: number;
   seed: number;
   winner: number | null;
@@ -56,7 +73,9 @@ export interface GameState {
   log: string[];
 }
 
-const SAVE_KEY = 'blindflamingo-save';
+// bumped whenever the shape changes — old saves are dropped rather than migrated
+const SAVE_KEY = 'blindflamingo-save-v3';
+const LEGACY_KEYS = ['blindflamingo-save', 'blindflamingo-save-v2'];
 
 export function saveGame(state: GameState): void {
   try {
@@ -77,7 +96,10 @@ export function loadGame(): GameState | null {
     mapById(state.mapId);
     for (const p of state.players) {
       if (!CHARACTERS.some((c) => c.id === p.characterId)) return null;
+      if (!Array.isArray(p.companions) || !Array.isArray(p.cosmetics)) return null;
+      if (!Array.isArray(p.allies)) return null;
     }
+    if (!state.hazards) return null;
     return state;
   } catch {
     return null;
@@ -87,6 +109,7 @@ export function loadGame(): GameState | null {
 export function clearSave(): void {
   try {
     localStorage.removeItem(SAVE_KEY);
+    for (const key of LEGACY_KEYS) localStorage.removeItem(key);
   } catch {
     // fine
   }

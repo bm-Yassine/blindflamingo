@@ -1,6 +1,7 @@
 import { el, $, esc } from './dom';
 import { portraitSVG, flamingoFigure } from './art';
 import { characterById } from '../data/characters';
+import { itemById } from '../data/items';
 import type { GameState } from '../engine/state';
 
 const EPILOGUES: Record<string, string> = {
@@ -22,17 +23,26 @@ export function gameoverScreen(
   const winner = state.players[state.winner ?? 0];
   const c = characterById(winner.characterId);
 
+  const crew = winner.companions.map((id) => `${itemById(id).emoji} ${itemById(id).name}`);
+  const wardrobe = winner.cosmetics.map((id) => `${itemById(id).emoji} ${itemById(id).name}`);
+
   const root = el(`
     <div class="screen gameover-screen">
       <div class="go-card">
-        <svg viewBox="0 0 200 170" class="party-flamingo">${flamingoFigure(90, 160, 1.7)}</svg>
+        <svg viewBox="0 0 200 170" class="party-flamingo">${flamingoFigure(88, 162, 1.6)}</svg>
         <h1>The Flamingo is home</h1>
         <div class="go-winner">
-          ${portraitSVG(c, 84)}
+          ${portraitSVG(c, 84, winner.cosmetics)}
           <div><b>${esc(winner.name)}</b> <small>${esc(c.epithet)}</small></div>
         </div>
         <p class="epilogue">${esc(EPILOGUES[winner.characterId] ?? 'The isles remember.')}</p>
-        <p class="go-stats">${state.round} rounds · ${winner.gold} gold in the pocket${winner.penguinFriend ? ' · one (1) penguin friend' : ''}</p>
+        <p class="go-stats">${state.round} rounds · ${winner.gold} gold in the pocket${
+          winner.duelsWon > 0
+            ? ` · ${winner.duelsWon} duel${winner.duelsWon === 1 ? '' : 's'} won`
+            : ' · not a single duel won'
+        }</p>
+        ${crew.length > 0 ? `<p class="go-stats">crew: ${esc(crew.join(' · '))}</p>` : ''}
+        ${wardrobe.length > 0 ? `<p class="go-stats">and wearing: ${esc(wardrobe.join(' · '))}</p>` : ''}
         <div class="menu-buttons">
           <button class="btn big" data-act="again">Sail Again</button>
           <button class="btn ghost" data-act="menu">Back to Menu</button>

@@ -1,17 +1,58 @@
 import { el, $, $$, esc, sleep } from './dom';
-import { islandSVG, portraitSVG, compassHTML, wheelSVG, wheelTargetRotation, flamingoFigure } from './art';
+import {
+  boatSVG,
+  compassHTML,
+  flamingoFigure,
+  islandSVG,
+  portraitSVG,
+  wheelSVG,
+  wheelTargetRotation,
+} from './art';
 import { sfx } from './sound';
-import type { Game, Arrival, SpinRecord, DuelSetup, Reveal, Rps } from '../engine/game';
+import type {
+  Arrival,
+  DuelResult,
+  DuelSetup,
+  Encounter,
+  Game,
+  PlayerSnapshot,
+  Reveal,
+  SharedSight,
+  ShopStock,
+  SpinRecord,
+} from '../engine/game';
 import { characterById } from '../data/characters';
 import { itemById } from '../data/items';
 import { WHEELS } from '../data/wheels';
-import type { Dir } from '../engine/types';
-import { DIR_LABEL } from '../engine/types';
+import type { Dir, DuelMove, Rps } from '../engine/types';
+import { DIR_LABEL, DUEL_GAMES } from '../engine/types';
 
 export interface GameScreenActions {
   onMenu(): void;
   onGameOver(): void;
 }
+
+/**
+ * What the player is currently allowed to SEE. It deliberately lags behind the
+ * engine: the engine resolves a whole arrival the moment you pick a direction,
+ * but gold, items and your position only catch up as each wheel finishes
+ * spinning and its overlay is dismissed.
+ */
+interface ViewPlayer {
+  gold: number;
+  items: string[];
+  companions: string[];
+  cosmetics: string[];
+  allies: number[];
+  hasFlamingo: boolean;
+}
+
+const RPS_FACE: Record<Rps, string> = { rock: '✊', paper: '✋', scissors: '✌️' };
+
+const DIR_SHIFT: Record<Dir, [number, number]> = {
+  N: [0, -70], NE: [96, -52], E: [130, 0], SE: [96, 52],
+  S: [0, 70], SW: [-96, 52], W: [-130, 0], NW: [-96, -52],
+};
 
 export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement {
   const root = el(`
@@ -21,10 +62,14 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
         <div class="player-chips"></div>
         <div class="round-tag"></div>
       </header>
+      <div class="hunt-banner hidden"></div>
       <main class="board">
         <section class="col col-island">
           <div class="island-panel">
-            <div class="island-art-holder"></div>
+            <div class="island-stage">
+              <div class="island-layers"></div>
+              <div class="sail-boat">${boatSVG()}</div>
+            </div>
             <div class="island-name"></div>
             <div class="event-feed"></div>
           </div>
@@ -47,42 +92,168 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
   `);
 
   const overlay = $(root, '.overlay');
+  const layers = $(root, '.island-layers');
+  const stage = $(root, '.island-stage');
+
+  let view: ViewPlayer[] = [];
+  let shownIslandId = '';
   let lastSpins: SpinRecord[] = [];
-  let pendingDuel: DuelSetup | null = null;
   let busy = false;
+
+  // ------------------------------------------------------------ view state
+
+  function syncView(): void {
+    view = game.state.players.map((p) => ({
+      gold: p.gold,
+      items: [...p.items],
+      companions: [...p.companions],
+      cosmetics: [...p.cosmetics],
+      allies: [...p.allies],
+      hasFlamingo: p.hasFlamingo,
+    }));
+  }
+
+  /** let one wheel's result through, now that its overlay has closed */
+  async function applySnapshot(snap: PlayerSnapshot): Promise<void> {
+    const v = view[game.state.current];
+    v.gold = snap.gold;
+    v.items = [...snap.items];
+    v.companions = [...snap.companions];
+    v.hasFlamingo = snap.hasFlamingo;
+    update();
+    if (snap.islandId !== shownIslandId) {
+      await showIsland(snap.islandId, null);
+      update(); // the sky has to follow the island you were just dumped on
+    }
+  }
+
+  // ------------------------------------------------------------ island art
+
+  async function showIsland(islandId: string, dir: Dir | null): Promise<void> {
+    const island = game.island(islandId);
+    const fresh = el(`<div class="island-layer">${islandSVG(island, false)}</div>`);
+    const old = layers.querySelector('.island-layer') as HTMLElement | null;
+
+    shownIslandId = islandId;
+
+    if (!old) {
+      layers.appendChild(fresh);
+      updateIslandName();
+      return;
+    }
+
+    const [dx, dy] = dir ? DIR_SHIFT[dir] : [0, 0];
+    const spin = dir ? '' : ' rotate(-8deg)';
+
+    fresh.style.transform = `translate(${dx}px, ${dy}px) scale(0.9)${spin}`;
+    fresh.style.opacity = '0';
+    layers.appendChild(fresh);
+    updateIslandName();
+
+    // force a reflow so the browser animates from the offset position
+    void fresh.offsetWidth;
+
+    const ease = 'transform 760ms cubic-bezier(0.22, 0.72, 0.2, 1), opacity 560ms ease';
+    fresh.style.transition = ease;
+    fresh.style.transform = 'none';
+    fresh.style.opacity = '1';
+
+    old.style.transition = ease;
+    old.style.transform = `translate(${-dx}px, ${-dy}px) scale(0.9)${dir ? '' : ' rotate(8deg)'}`;
+    old.style.opacity = '0';
+
+    await sleep(780);
+    old.remove();
+  }
+
+  function updateIslandName(): void {
+    if (!shownIslandId) return;
+    const island = game.island(shownIslandId);
+    const carrying = view[game.state.current]?.hasFlamingo;
+    $(root, '.island-name').innerHTML =
+      `<b>${esc(island.name)}</b>${carrying ? ' <span class="glow-tag">🦩 the Flamingo is with you</span>' : ''}`;
+  }
+
+  /** the boat crossing the panel, before the islands swap */
+  async function playSailOff(): Promise<void> {
+    stage.classList.add('sailing');
+    await sleep(520);
+    stage.classList.remove('sailing');
+  }
 
   // ------------------------------------------------------------ rendering
 
   function update(): void {
     const s = game.state;
     const p = game.player;
+    const v = view[s.current];
     const c = characterById(p.characterId);
+    const hint = game.flamingoHint();
 
     // the whole screen tints to match where you are
-    root.className = `screen game-screen bg-${game.currentIsland.type}${p.hasFlamingo ? ' carrying' : ''}`;
+    const shownType = shownIslandId ? game.island(shownIslandId).type : 'simple';
+    root.className = `screen game-screen bg-${shownType}${v.hasFlamingo ? ' carrying' : ''}`;
 
     $(root, '.round-tag').textContent = `Round ${s.round}`;
 
     $(root, '.player-chips').innerHTML = s.players
       .map((q) => {
         const qc = characterById(q.characterId);
-        return `<div class="chip ${q.id === s.current ? 'active' : ''} ${q.hasFlamingo ? 'carrier' : ''}">
+        const qv = view[q.id];
+        const pact = q.id !== s.current && v.allies.includes(q.id);
+        return `<div class="chip ${q.id === s.current ? 'active' : ''} ${qv.hasFlamingo ? 'carrier' : ''} ${pact ? 'allied' : ''}"
+          ${pact ? `title="you have a pact with ${esc(q.name)}"` : ''}>
           <span class="chip-dot" style="background:${qc.colors.main}"></span>
-          ${esc(q.name)} <b>${q.gold}g</b>${q.hasFlamingo ? ' 🦩' : ''}${q.penguinFriend ? ' 🐧' : ''}
+          ${esc(q.name)} <b>${qv.gold}g</b>${pact ? ' 🤝' : ''}${qv.hasFlamingo ? ' 🦩' : ''}${qv.companions
+            .map((id) => itemById(id).emoji)
+            .join('')}
         </div>`;
       })
       .join('');
 
-    const island = game.currentIsland;
-    $(root, '.island-art-holder').innerHTML = islandSVG(island, false);
-    $(root, '.island-name').innerHTML =
-      `<b>${esc(island.name)}</b>${p.hasFlamingo ? ' <span class="glow-tag">🦩 the Flamingo is with you</span>' : ''}`;
+    // the hunt banner
+    const banner = $(root, '.hunt-banner');
+    if (hint.active) {
+      banner.classList.remove('hidden');
+      banner.innerHTML = hint.here
+        ? `🦩 <b>${esc(hint.carrierName)}</b> is standing right here with the Flamingo.`
+        : hint.dirs.length > 0
+          ? `🦩 <b>${esc(hint.carrierName)}</b> carries the Flamingo — your compass burns pink toward <b>${hint.dirs
+              .map((d) => DIR_LABEL[d])
+              .join(' / ')}</b>.`
+          : `🦩 <b>${esc(hint.carrierName)}</b> carries the Flamingo — but no current from here reaches them.`;
+    } else if (s.flamingoSeized && v.hasFlamingo) {
+      banner.classList.remove('hidden');
+      banner.innerHTML = `🦩 You are carrying the Flamingo. Everyone can see you. <b>Get it home.</b>`;
+    } else {
+      banner.classList.add('hidden');
+      banner.innerHTML = '';
+    }
+
+    updateIslandName();
 
     $(root, '.who').innerHTML = `
-      ${portraitSVG(c, 64)}
-      <div>
+      ${portraitSVG(c, 64, v.cosmetics)}
+      <div class="who-info">
         <b>${esc(p.name)}</b> <small>${esc(c.epithet)}</small>
-        <div class="gold">🪙 ${p.gold} gold</div>
+        <div class="gold">🪙 ${v.gold} gold</div>
+        ${
+          v.companions.length > 0 || v.allies.length > 0
+            ? `<div class="companions">${v.companions
+                .map(
+                  (id) =>
+                    `<span class="companion" title="${esc(itemById(id).description)}">${itemById(id).emoji}</span>`,
+                )
+                .join('')}${v.allies
+                .map((id) => {
+                  const ally = s.players[id];
+                  const ac = characterById(ally.characterId);
+                  return `<span class="companion pact" style="border-color:${ac.colors.main}"
+                    title="pact with ${esc(ally.name)}">🤝</span>`;
+                })
+                .join('')}</div>`
+            : ''
+        }
       </div>
       <button class="btn small ability ${p.abilityCooldown > 0 ? 'off' : ''}" data-act="ability"
         title="${esc(c.ability.description)}">
@@ -91,9 +262,9 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
 
     $(root, '.bag').innerHTML =
       `<div class="bag-title">Bag</div>` +
-      (p.items.length === 0
+      (v.items.length === 0
         ? '<p class="soft">empty… the harbours sell nice things</p>'
-        : p.items
+        : v.items
             .map((id, idx) => {
               const item = itemById(id);
               return `<button class="item-btn" data-item="${idx}" title="${esc(item.description)}">
@@ -103,7 +274,12 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
 
     const canMove = s.phase === 'review' && !busy;
     $(root, '.compass-holder').innerHTML = canMove
-      ? compassHTML(game.availableDirs(), p.teleportNext)
+      ? compassHTML({
+          available: game.availableDirs(),
+          mystery: p.teleportNext,
+          hint: hint.dirs,
+          hintHere: hint.here,
+        })
       : '';
 
     $(root, '.turn-actions').innerHTML = `
@@ -157,13 +333,13 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     $(root, '.event-feed').appendChild(line);
     await sleep(60);
     line.classList.add('shown');
-    await sleep(650);
+    await sleep(620);
   }
 
   // ------------------------------------------------------------ overlays
 
-  function showOverlay(html: string): HTMLElement {
-    overlay.innerHTML = `<div class="overlay-card">${html}</div>`;
+  function showOverlay(html: string, cls = ''): HTMLElement {
+    overlay.innerHTML = `<div class="overlay-card ${cls}">${html}</div>`;
     overlay.classList.remove('hidden');
     return $(overlay, '.overlay-card');
   }
@@ -173,14 +349,25 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     overlay.innerHTML = '';
   }
 
+  function waitForClick(card: HTMLElement, selector: string): Promise<void> {
+    return new Promise<void>((resolve) => {
+      $(card, selector).addEventListener('click', () => resolve());
+    });
+  }
+
+  /**
+   * The wheel. Nothing the wheel did is visible anywhere else on screen until
+   * this resolves — the reward lands when the wheel is dismissed, not before.
+   */
   async function playSpin(record: SpinRecord): Promise<void> {
     const wheel = WHEELS[record.wheel];
     const card = showOverlay(`
       <h3 class="wheel-title">${esc(wheel.name)}</h3>
       ${wheelSVG(wheel, `wheel-${Date.now()}`)}
       <p class="wheel-result"></p>
+      <button class="btn wheel-take hidden" data-act="take">Take it</button>
     `);
-    await sleep(350);
+    await sleep(320);
 
     const rotor = $(card, '.wheel-rotor');
     const target = wheelTargetRotation(wheel, record.segmentId);
@@ -198,13 +385,18 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     };
     tickLoop();
 
-    await sleep(duration + 200);
+    await sleep(duration + 180);
     $(card, '.wheel-result').textContent = record.label;
     const isGood = /\+|gift|dawn|pity/i.test(record.label);
     (isGood ? sfx.good : sfx.bad)();
-    await sleep(1100);
+
+    const take = $(card, '[data-act="take"]');
+    take.classList.remove('hidden');
+    await waitForClick(card, '[data-act="take"]');
     hideOverlay();
 
+    // only now does the world find out what the wheel did
+    await applySnapshot(record.after);
     for (const note of record.notes) await feed(note, 'note');
   }
 
@@ -214,7 +406,9 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
       <div class="reveal-list">
         ${reveals
           .map(
-            (r) => `<div class="reveal-row"><b>${DIR_LABEL[r.dir]}</b> — ${esc(r.name)}
+            (r) => `<div class="reveal-row"><b>${DIR_LABEL[r.dir]}</b>${
+              r.depth > 1 ? ` <span class="depth">·${r.depth} islands out</span>` : ''
+            } — ${esc(r.name)}
               <small>${esc(r.vibe)}</small></div>`,
           )
           .join('')}
@@ -222,87 +416,339 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
       <p class="soft">✍️ write it down before it fades!</p>
       <button class="btn" data-act="ok">Noted</button>
     `);
-    await new Promise<void>((resolve) => {
-      $(card, '[data-act="ok"]').addEventListener('click', () => resolve());
-    });
+    await waitForClick(card, '[data-act="ok"]');
     hideOverlay();
   }
 
-  async function playDuel(setup: DuelSetup): Promise<void> {
-    pendingDuel = setup;
-    sfx.duel();
-    const p = game.player;
-    const grip = p.gripArmed ? '<p class="grip-note">Your cursed arm pulses. This one is already won.</p>' : '';
-    const card = showOverlay(`
-      <h3>⚔️ Duel!</h3>
-      <p>${esc(setup.intro)}</p>
-      ${grip}
-      <div class="rps-row">
+  // ------------------------------------------------------------ duels
+
+  function moveControls(setup: DuelSetup): string {
+    if (setup.gameId === 'rps') {
+      return `<div class="rps-row">
         <button class="rps-btn" data-rps="rock">✊<span>rock</span></button>
         <button class="rps-btn" data-rps="paper">✋<span>paper</span></button>
         <button class="rps-btn" data-rps="scissors">✌️<span>scissors</span></button>
-      </div>
-    `);
+      </div>`;
+    }
+    const max = setup.gameId === 'tide' ? 20 : 10;
+    const cls = setup.gameId === 'dive' ? 'dive-grid' : 'tide-grid';
+    return `<div class="num-grid ${cls}">
+      ${Array.from({ length: max }, (_, i) => i + 1)
+        .map((n) => `<button class="num-btn" data-num="${n}">${n}</button>`)
+        .join('')}
+    </div>`;
+  }
 
-    const choice = await new Promise<Rps>((resolve) => {
+  /** ask whoever is at the helm right now for a secret move */
+  async function askMove(setup: DuelSetup, who: string, sub: string): Promise<DuelMove> {
+    const def = DUEL_GAMES[setup.gameId];
+    const card = showOverlay(`
+      <h3>⚔️ ${esc(def.name)}</h3>
+      <p class="duel-who">${esc(who)}</p>
+      <p>${esc(sub)}</p>
+      ${moveControls(setup)}
+      <p class="soft">${esc(def.hint)}</p>
+    `, 'duel-card');
+
+    return new Promise<DuelMove>((resolve) => {
       $$(card, '[data-rps]').forEach((b) =>
-        b.addEventListener('click', () => resolve(b.dataset.rps as Rps)),
+        b.addEventListener('click', () => {
+          sfx.tick();
+          resolve({ kind: 'rps', value: b.dataset.rps as Rps });
+        }),
+      );
+      $$(card, '[data-num]').forEach((b) =>
+        b.addEventListener('click', () => {
+          sfx.tick();
+          resolve({ kind: 'number', value: Number(b.dataset.num) });
+        }),
       );
     });
+  }
 
-    const result = game.resolveDuel(setup, choice);
-    pendingDuel = null;
-
-    const face: Record<Rps, string> = { rock: '✊', paper: '✋', scissors: '✌️' };
-    $(card, '.rps-row').innerHTML = `
-      <div class="rps-reveal">
-        <span class="you">${face[result.yours]}</span>
-        <b class="vs">vs</b>
-        <span class="them shake">${face[result.theirs]}</span>
+  /** a full-card curtain so the next captain doesn't see the last one's pick */
+  async function passDevice(name: string, line: string): Promise<void> {
+    const card = showOverlay(`
+      <div class="pass-helm">
+        <div class="pass-eyes">🙈</div>
+        <h3>Pass the device to ${esc(name)}</h3>
+        <p class="soft">${esc(line)}</p>
+        <button class="btn big" data-act="ready">I'm looking away — go</button>
       </div>
+    `, 'pass-card');
+    await waitForClick(card, '[data-act="ready"]');
+  }
+
+  function describeMove(move: DuelMove): string {
+    if (move.kind === 'rps') return RPS_FACE[move.value];
+    return String(move.value);
+  }
+
+  function duelSummary(setup: DuelSetup, result: DuelResult): string {
+    if (setup.gameId === 'tide') {
+      const a = result.challengerMove.kind === 'number' ? result.challengerMove.value : 0;
+      const b = result.defenderMove.kind === 'number' ? result.defenderMove.value : 0;
+      return `The tide was <b>${result.secret}</b> · you were off by ${Math.abs(a - result.secret)}, they were off by ${Math.abs(b - result.secret)}`;
+    }
+    if (setup.gameId === 'dive') {
+      const a = result.challengerMove.kind === 'number' ? result.challengerMove.value : 0;
+      const b = result.defenderMove.kind === 'number' ? result.defenderMove.value : 0;
+      const tag = (n: number): string => (n > result.secret ? ' <i>bust!</i>' : '');
+      return `The reef started at <b>${result.secret}</b> · you dove ${a}${tag(a)}, they dove ${b}${tag(b)}`;
+    }
+    return '';
+  }
+
+  async function playDuel(setup: DuelSetup): Promise<void> {
+    sfx.duel();
+    const def = DUEL_GAMES[setup.gameId];
+    const p = game.player;
+    const defender = setup.defender !== null ? game.state.players[setup.defender] : null;
+
+    // the brief
+    const intro = showOverlay(`
+      <h3>⚔️ Duel!</h3>
+      <p>${esc(setup.intro)}</p>
+      <div class="duel-game-card">
+        <b>${esc(def.name)}</b>
+        <p>${esc(def.brief)}</p>
+      </div>
+      ${p.gripArmed ? '<p class="grip-note">Your cursed arm pulses. This one is already won.</p>' : ''}
+      ${defender ? `<p class="soft">Winner keeps the Flamingo. Loser gets shoved onto a neighbouring island.</p>` : `<p class="soft">${setup.stakes} gold on the line.</p>`}
+      <button class="btn big" data-act="go">${defender ? `${esc(p.name)}, choose first` : 'Throw'}</button>
+    `, 'duel-card');
+    await waitForClick(intro, '[data-act="go"]');
+
+    const mine = await askMove(setup, `${p.name}, pick in secret`, def.brief);
+
+    let theirs: DuelMove | undefined;
+    if (defender) {
+      await passDevice(defender.name, `${p.name} has chosen. No peeking.`);
+      theirs = await askMove(setup, `${defender.name}, pick in secret`, def.brief);
+      await passDevice(p.name, 'Both captains have chosen.');
+    }
+
+    const result = game.resolveDuel(setup, mine, theirs);
+
+    const card = showOverlay(`
+      <h3>⚔️ ${esc(def.name)}</h3>
+      <div class="duel-reveal">
+        <div class="side"><small>${esc(p.name)}</small><span class="throw">${describeMove(result.challengerMove)}</span></div>
+        <b class="vs">vs</b>
+        <div class="side"><small>${esc(defender ? defender.name : 'the warheads')}</small><span class="throw shake">${describeMove(result.defenderMove)}</span></div>
+      </div>
+      <p class="duel-detail">${duelSummary(setup, result)}</p>
       <p class="duel-outcome ${result.outcome}">${
         result.outcome === 'win' ? 'You win!' : result.outcome === 'lose' ? 'You lose…' : 'Draw.'
-      }</p>`;
+      }</p>
+      <button class="btn" data-act="ok">Continue</button>
+    `, 'duel-card');
     (result.outcome === 'win' ? sfx.good : result.outcome === 'lose' ? sfx.bad : sfx.tick)();
-    await sleep(1400);
+
+    await waitForClick(card, '[data-act="ok"]');
     hideOverlay();
 
+    syncView();
+    update();
     for (const note of result.notes) await feed(note, 'note');
-    if (result.flamingoStolen) await celebrateFlamingo('The Flamingo changes hands!');
+
+    if (result.flamingoMoved) {
+      await celebrateFlamingo(
+        view[game.state.current].hasFlamingo
+          ? 'The Flamingo is YOURS!'
+          : 'The Flamingo changes hands!',
+      );
+    }
+    if (result.pushed) {
+      sfx.sail();
+      await showIsland(game.player.islandId, null);
+    }
     if (result.won) return finishGame();
     update();
   }
 
-  async function playShop(stock: string[]): Promise<void> {
-    const render = (): string => `
-      <h3>🐟 Harbour shop</h3>
-      <p class="soft">${esc(game.currentIsland.blurb)}</p>
-      <div class="shop-list">
-        ${stock
-          .map((id) => {
-            const item = itemById(id);
-            const afford = game.player.gold >= item.price;
-            return `<button class="shop-item ${afford ? '' : 'off'}" data-buy="${id}" ${afford ? '' : 'disabled'}>
-              <span class="shop-emoji">${item.emoji}</span>
-              <span class="shop-name">${esc(item.name)} <small>${esc(item.description)}</small></span>
-              <span class="shop-price">${item.price}g</span>
-            </button>`;
-          })
-          .join('')}
+  // ------------------------------------------------------------ encounters
+
+  /** offer gold to an ally — the whole point of having one */
+  async function playShareGold(otherId: number): Promise<void> {
+    const other = game.state.players[otherId];
+    const render = (): string => {
+      const purse = game.player.gold;
+      const steps = [5, 10, 25].filter((n) => n <= purse);
+      return `
+        <h3>🤝 ${esc(game.player.name)} &amp; ${esc(other.name)}</h3>
+        <p class="soft">You have ${purse} gold. ${esc(other.name)} has ${other.gold}.</p>
+        <div class="share-row">
+          ${steps.map((n) => `<button class="btn small" data-give="${n}">give ${n}g</button>`).join('')}
+          ${purse > 0 ? `<button class="btn small" data-give="${purse}">give all ${purse}g</button>` : ''}
+        </div>
+        ${purse === 0 ? '<p class="soft">Nothing to give. Awkward.</p>' : ''}
+        <button class="btn" data-act="done">Back to the boats</button>`;
+    };
+
+    const card = showOverlay(render(), 'encounter-card');
+    await new Promise<void>((resolve) => {
+      const rewire = (): void => {
+        $$(card, '[data-give]').forEach((b) =>
+          b.addEventListener('click', () => {
+            const notes = game.shareGold(otherId, Number(b.dataset.give));
+            sfx.coin();
+            syncView();
+            update();
+            card.innerHTML = render() + `<p class="share-note">${esc(notes[0] ?? '')}</p>`;
+            rewire();
+          }),
+        );
+        $(card, '[data-act="done"]').addEventListener('click', () => resolve());
+      };
+      rewire();
+    });
+    hideOverlay();
+  }
+
+  async function playEncounter(enc: Encounter): Promise<void> {
+    const p = game.player;
+    const other = game.state.players[enc.otherId];
+    const pc = characterById(p.characterId);
+    const oc = characterById(other.characterId);
+
+    const card = showOverlay(`
+      <h3>🏝️ Two captains, one island</h3>
+      <div class="encounter-faces">
+        ${portraitSVG(pc, 72, p.cosmetics)}
+        <span class="enc-vs">${enc.allied ? '🤝' : '…'}</span>
+        ${portraitSVG(oc, 72, other.cosmetics)}
       </div>
+      <p>${esc(enc.intro)}</p>
+      <div class="encounter-choices">
+        <button class="btn big enc-fight" data-act="fight">⚔️ Challenge them</button>
+        <button class="btn big enc-peace" data-act="peace">${enc.allied ? '🤝 Keep the pact' : '🕊️ Come in peace'}</button>
+      </div>
+      <p class="soft">${
+        enc.allied
+          ? 'Challenging an ally breaks the pact on the spot.'
+          : 'A challenge costs the loser gold — or an item, if their pockets are empty. Nobody gets moved.'
+      }</p>
+    `, 'encounter-card');
+
+    const choice = await new Promise<'fight' | 'peace'>((resolve) => {
+      $(card, '[data-act="fight"]').addEventListener('click', () => resolve('fight'));
+      $(card, '[data-act="peace"]').addEventListener('click', () => resolve('peace'));
+    });
+
+    if (choice === 'fight') {
+      const setup = game.challenge(enc.otherId);
+      hideOverlay();
+      syncView();
+      update();
+      await playDuel(setup);
+      await resumeIsland();
+      return;
+    }
+
+    // peace: a pact needs both captains to want it
+    let allied = enc.allied;
+    if (!allied) {
+      hideOverlay();
+      await passDevice(other.name, `${p.name} is offering a pact, not a fist.`);
+      const ask = showOverlay(`
+        <h3>🤝 ${esc(p.name)} offers a pact</h3>
+        <p>Share every item either of you uses. Walk safely past each other's traps.
+        Hand gold over whenever you meet.</p>
+        <p class="soft">Only one of you can carry the bird home. That part does not change.</p>
+        <div class="encounter-choices">
+          <button class="btn big" data-act="yes">🤝 Shake on it</button>
+          <button class="btn big ghost" data-act="no">🙅 Not a chance</button>
+        </div>
+      `, 'encounter-card');
+      const accepted = await new Promise<boolean>((resolve) => {
+        $(ask, '[data-act="yes"]').addEventListener('click', () => resolve(true));
+        $(ask, '[data-act="no"]').addEventListener('click', () => resolve(false));
+      });
+      hideOverlay();
+      await passDevice(p.name, `${other.name} has made up their mind.`);
+
+      if (accepted) {
+        sfx.good();
+        const notes = game.formPact(enc.otherId);
+        hideOverlay();
+        syncView();
+        update();
+        for (const note of notes) await feed(note, 'note');
+        allied = true;
+      } else {
+        sfx.tick();
+        hideOverlay();
+        await feed(
+          `${other.name} looks at your outstretched hand, then at the horizon, and keeps their distance.`,
+          'note',
+        );
+      }
+    } else {
+      hideOverlay();
+    }
+
+    if (allied) await playShareGold(enc.otherId);
+
+    await resumeIsland();
+  }
+
+  /** the island finally gets its turn, once the other captain is dealt with */
+  async function resumeIsland(): Promise<void> {
+    if (game.state.winner !== null) return;
+    syncView();
+    update();
+    await playArrival(game.resumeArrival());
+  }
+
+  // ------------------------------------------------------------ shop
+
+  async function playShop(stock: ShopStock): Promise<void> {
+    const sold = new Set<string>();
+
+    const shelf = (title: string, ids: string[], note: string): string => {
+      const rows = ids
+        .filter((id) => !sold.has(id))
+        .map((id) => {
+          const item = itemById(id);
+          const owned =
+            (item.kind === 'companion' && game.player.companions.includes(id)) ||
+            (item.kind === 'cosmetic' && game.player.cosmetics.includes(id));
+          const afford = game.player.gold >= item.price && !owned;
+          return `<button class="shop-item ${afford ? '' : 'off'}" data-buy="${id}" ${afford ? '' : 'disabled'}>
+            <span class="shop-emoji">${item.emoji}</span>
+            <span class="shop-name">${esc(item.name)} <small>${esc(item.description)}</small></span>
+            <span class="shop-price">${owned ? 'owned' : `${item.price}g`}</span>
+          </button>`;
+        })
+        .join('');
+      if (!rows) return '';
+      return `<div class="shop-shelf"><div class="shelf-title">${title} <small>${esc(note)}</small></div>${rows}</div>`;
+    };
+
+    const render = (): string => `
+      <h3>🐟 Harbour</h3>
+      <p class="soft">${esc(game.island(shownIslandId).blurb)}</p>
+      ${shelf('Crates on the pier', stock.crates, 'everyday gear')}
+      ${stock.deepShelf ? shelf('Behind the counter', [stock.deepShelf], 'they only unlock this for serious captains') : ''}
+      ${shelf('Curio stall', stock.curios, 'no use whatsoever')}
       <p class="gold-line">🪙 you have ${game.player.gold} gold</p>
       <button class="btn" data-act="leave">Leave the harbour</button>
     `;
 
-    const card = showOverlay(render());
+    const card = showOverlay(render(), 'shop-card');
     await new Promise<void>((resolve) => {
       const rewire = (): void => {
         $$(card, '[data-buy]').forEach((b) =>
           b.addEventListener('click', () => {
-            const msg = game.buy(b.dataset.buy!);
+            const id = b.dataset.buy!;
+            const msg = game.buy(id);
             if (msg) {
               sfx.coin();
-              stock.splice(stock.indexOf(b.dataset.buy!), 1);
+              const item = itemById(id);
+              if (item.kind !== 'companion' && item.kind !== 'cosmetic') sold.add(id);
+              syncView();
+              update();
               card.innerHTML = render();
               rewire();
             }
@@ -313,21 +759,47 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
       rewire();
     });
     hideOverlay();
+    syncView();
+    update();
   }
+
+  // ------------------------------------------------------------ celebrations
 
   async function celebrateFlamingo(headline: string): Promise<void> {
     sfx.flamingo();
     const card = showOverlay(`
       <div class="flamingo-party">
-        <svg viewBox="0 0 200 170" class="party-flamingo">${flamingoFigure(90, 160, 1.7)}</svg>
+        <svg viewBox="0 0 200 170" class="party-flamingo">${flamingoFigure(88, 162, 1.55)}</svg>
         <h2>${esc(headline)}</h2>
-        <p>Carry it home. Watch your back.</p>
+        <p>Carry it home. Watch your back — every other compass is pointing at you now.</p>
         <button class="btn glow" data-act="ok">🦩</button>
       </div>
     `);
-    await new Promise<void>((resolve) => {
-      $(card, '[data-act="ok"]').addEventListener('click', () => resolve());
-    });
+    await waitForClick(card, '[data-act="ok"]');
+    hideOverlay();
+  }
+
+  /** somebody's painted driftwood, and the four seconds of joy it buys */
+  async function playDecoy(): Promise<void> {
+    sfx.flamingo();
+    const card = showOverlay(`
+      <div class="flamingo-party decoy">
+        <svg viewBox="0 0 200 170" class="party-flamingo">${flamingoFigure(88, 162, 1.55)}</svg>
+        <h2>You found the Flamingo of Dawn!</h2>
+        <p>It stands perfectly still in the reeds. Perfectly, perfectly still.</p>
+      </div>
+    `);
+    await sleep(2200);
+    sfx.bad();
+    card.classList.add('revealed');
+    card.innerHTML = `
+      <div class="flamingo-party decoy-out">
+        <div class="decoy-mark">🎯</div>
+        <h2>…it is painted driftwood.</h2>
+        <p>A beak nailed on crooked. Somewhere, someone is laughing at you.</p>
+        <button class="btn" data-act="ok">Pretend that never happened</button>
+      </div>`;
+    await waitForClick(card, '[data-act="ok"]');
     hideOverlay();
   }
 
@@ -338,14 +810,14 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     busy = true;
     clearFeed();
     sfx.sail();
+    update();
 
-    const holder = $(root, '.island-art-holder');
-    holder.classList.add('sailing');
-    await sleep(700);
-    holder.classList.remove('sailing');
+    await playSailOff();
 
     const arrival: Arrival = game.move(dir);
     lastSpins = [];
+
+    await showIsland(arrival.travel?.to ?? game.player.islandId, arrival.travel?.dir ?? null);
     update();
 
     await playArrival(arrival);
@@ -354,41 +826,107 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
   }
 
   async function playArrival(arrival: Arrival): Promise<void> {
+    if (arrival.decoy) {
+      await playDecoy();
+      syncView();
+      update();
+      for (const note of arrival.notes) await feed(note, 'note');
+      return;
+    }
+
     for (const note of arrival.notes) await feed(note);
 
     if (arrival.flamingoSeized) {
+      syncView();
       await celebrateFlamingo(`${game.player.name} found the Flamingo of Dawn!`);
       update();
       return;
     }
-    if (arrival.won) return finishGame();
+    if (arrival.won) {
+      syncView();
+      return finishGame();
+    }
 
     for (const spin of arrival.spins) await playSpin(spin);
     lastSpins = arrival.spins;
+    syncView();
     update();
+    for (const note of arrival.postNotes) await feed(note, 'note');
 
-    if (arrival.won) return finishGame();
     if (arrival.duel) await playDuel(arrival.duel);
+    if (arrival.encounter) await playEncounter(arrival.encounter);
+    if (game.state.winner !== null) return finishGame();
     if (arrival.shop) await playShop(arrival.shop);
+
+    syncView();
     update();
+  }
+
+  /** the spyglass needs to know where you are pointing it */
+  async function askDirection(title: string): Promise<Dir | null> {
+    const dirs = game.availableDirs();
+    const card = showOverlay(`
+      <h3>${esc(title)}</h3>
+      <div class="dir-pick">
+        ${dirs
+          .map((d) => `<button class="btn small" data-dir="${d}">${DIR_LABEL[d]}</button>`)
+          .join('')}
+      </div>
+      <button class="btn ghost" data-act="cancel">Never mind</button>
+    `);
+    return new Promise<Dir | null>((resolve) => {
+      $$(card, '[data-dir]').forEach((b) =>
+        b.addEventListener('click', () => resolve(b.dataset.dir as Dir)),
+      );
+      $(card, '[data-act="cancel"]').addEventListener('click', () => resolve(null));
+    }).then((r) => {
+      hideOverlay();
+      return r;
+    });
   }
 
   async function handleItem(index: number): Promise<void> {
     if (busy || game.state.phase === 'event') return;
-    const itemId = game.player.items[index];
+    const itemId = view[game.state.current].items[index];
     if (!itemId) return;
     busy = true;
-    const { notes, reveals } = game.useItem(itemId);
+    update();
+
+    let dir: Dir | undefined;
+    if (itemId === 'spyglass') {
+      const picked = await askDirection('Point the spyglass…');
+      if (!picked) {
+        busy = false;
+        update();
+        return;
+      }
+      dir = picked;
+    }
+
+    const { notes, reveals, shared } = game.useItem(itemId, dir);
+    syncView();
+    update();
     if (reveals.length > 0) await playReveals(reveals, 'The mist thins…');
+    await playSharedSights(shared);
     for (const note of notes) await feed(note, 'note');
     busy = false;
     update();
+  }
+
+  /** what your ally saw from where THEY are standing — free map, both of you */
+  async function playSharedSights(shared: SharedSight[]): Promise<void> {
+    for (const sight of shared) {
+      if (sight.reveals.length === 0) continue;
+      await playReveals(sight.reveals, `🤝 …and around ${sight.name}`);
+    }
   }
 
   async function handleAbility(): Promise<void> {
     if (busy || game.state.phase === 'event') return;
     busy = true;
     const { notes, reveals } = game.useAbility();
+    syncView();
+    update();
     if (reveals.length > 0) await playReveals(reveals, 'The leaves whisper…');
     for (const note of notes) await feed(note, 'note');
     busy = false;
@@ -402,12 +940,17 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     const redo = game.respinLast(lastSpins);
     if (redo) {
       clearFeed();
+      // rewind what the player could already see, then re-run the reveal
+      const start = lastSpins[0].before;
+      await applySnapshot(start);
       await feed('The coin spins… fate blinks.', 'note');
       for (const spin of redo.spins) await playSpin(spin);
       lastSpins = redo.spins;
-      for (const note of redo.notes) await feed(note, 'note');
-      if (redo.won) return finishGame();
+      syncView();
+      update();
+      for (const note of [...redo.notes, ...redo.postNotes]) await feed(note, 'note');
       if (redo.duel) await playDuel(redo.duel);
+      if (game.state.winner !== null) return finishGame();
     }
     busy = false;
     update();
@@ -420,26 +963,39 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     game.endTurn();
     lastSpins = [];
     clearFeed();
+    syncView();
 
     if (game.state.players.length > 1 && game.state.current !== before) {
       const next = game.player;
       const nc = characterById(next.characterId);
       const card = showOverlay(`
         <div class="pass-helm">
-          ${portraitSVG(nc, 84)}
+          ${portraitSVG(nc, 84, next.cosmetics)}
           <h3>Pass the helm to ${esc(next.name)}</h3>
           <p class="soft">round ${game.state.round} — the isles are waiting</p>
           <button class="btn big" data-act="ready">I'm at the helm</button>
         </div>
       `);
-      await new Promise<void>((resolve) => {
-        $(card, '[data-act="ready"]').addEventListener('click', () => resolve());
-      });
+      await waitForClick(card, '[data-act="ready"]');
       hideOverlay();
     }
 
+    await showIsland(game.player.islandId, null);
+    update();
+    await runTurnStart();
+
     busy = false;
     update();
+  }
+
+  /** companion perks for whoever just took the helm */
+  async function runTurnStart(): Promise<void> {
+    const start = game.turnStart();
+    if (start.notes.length === 0) return;
+    if (start.gold > 0) sfx.coin();
+    syncView();
+    update();
+    for (const note of start.notes) await feed(note, 'note');
   }
 
   function finishGame(): void {
@@ -450,8 +1006,13 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
 
   $(root, '[data-act="menu"]').addEventListener('click', actions.onMenu);
 
-  void pendingDuel; // (kept for future: resuming mid-duel)
+  // ------------------------------------------------------------ boot
 
+  syncView();
+  void showIsland(game.player.islandId, null).then(() => {
+    update();
+    void runTurnStart().then(() => update());
+  });
   update();
   return root;
 }

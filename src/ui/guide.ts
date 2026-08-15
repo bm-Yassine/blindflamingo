@@ -4,7 +4,17 @@ import { CHARACTERS } from '../data/characters';
 import { ITEMS } from '../data/items';
 import { MAPS } from '../data/maps';
 import { WHEELS } from '../data/wheels';
+import { DUEL_GAMES } from '../engine/types';
+import type { ItemKind } from '../engine/types';
+import { BRAWL_STAKES, WAR_STAKES } from '../engine/game';
 import { WHITEBOARD_NAME } from './menu';
+
+const ITEM_GROUPS: [string, ItemKind[], string][] = [
+  ['🎒 Carried', ['consumable', 'lore'], 'used once, from your bag'],
+  ['🪤 Left behind', ['placeable'], 'dropped on an island for whoever comes next'],
+  ['🐧 Companions', ['companion'], 'permanent — they live on your boat and work every turn'],
+  ['🎩 Curios', ['cosmetic'], 'permanent, useless, worth every coin'],
+];
 
 // The Almanac: everything a captain may read before (or instead of) sailing.
 // Rendered from the live game data, so it can't drift out of date.
@@ -22,10 +32,10 @@ const ISLAND_TYPES: [string, string, string][] = [
   ['🎡 Villages', 'village', 'The villagers welcome you with their fortune wheel. Usually generous. Usually.'],
   ['🏜️ Wastes', 'desert', 'Harsh places with a crueler wheel. The heat has been known to shake items out of bags.'],
   ['⚓ Harbours', 'harbour', 'Fishermen sell potions, traps, feathers and whistles for gold. Prices non-negotiable, fish smell free.'],
-  ['⚔️ War islands', 'war', 'The warheads challenge every visitor to rock–paper–scissors, 10 gold on the line. They take it very seriously.'],
+  ['⚔️ War islands', 'war', `The warheads challenge every visitor to a duel, ${WAR_STAKES} gold on the line. They take it very seriously and they are very bad at it.`],
   ['🌀 Whirlpools', 'teleport', 'The current grabs your boat: your next sail goes somewhere random, compass be damned.'],
   ['🌑 The Shadow Realm', 'shadow', 'The wheel here only knows how to take. Getting pulled in is easy; leaving requires finding the exits in the dark.'],
-  ['🐧 Penguin colonies', 'penguin', 'They were penguins after all. Visit once and one adopts you. Come back with your penguin and the colony throws a parade.'],
+  ['🐧 Penguin colonies', 'penguin', 'They were penguins after all. Visit once and one adopts you — it fishes for you every turn. Come back with your penguin and the colony throws a parade.'],
 ];
 
 export function guideScreen(onBack: () => void): HTMLElement {
@@ -68,12 +78,47 @@ export function guideScreen(onBack: () => void): HTMLElement {
         <section class="guide-card">
           <h3>How to win</h3>
           <ul>
-            <li>Somewhere out there is the Flamingo, disguised as a quiet island. Find it and it follows you — <b>everyone can see you glow.</b></li>
+            <li>Somewhere out there is the Flamingo, disguised as a quiet island. Find it and it follows you.</li>
+            <li>The moment it is found, <b>every other captain's compass burns pink</b> along the shortest
+              heading to whoever is holding it. You cannot hide. You can only be faster.</li>
             <li>Carry it to the <b>home island</b> to win.</li>
-            <li>Anyone who lands on the carrier's island forces a <b>steal duel</b> — rock–paper–scissors,
-              the bird follows the winner. The carrier who blunders into an ambush gets dueled too.</li>
+            <li>Meet the carrier — either way round — and you <b>duel</b> for the bird. The winner keeps it;
+              the loser is shoved into their boat and dumped on a neighbouring island.</li>
             <li>Playing solo? It's you, the isles, and a very judgmental bird. Race your own round count.</li>
           </ul>
+        </section>
+
+        <section class="guide-card">
+          <h3>Meeting another captain</h3>
+          <p>Land where someone is already standing and you choose how that goes. Either way the
+          island itself waits its turn — you still get your wheel, your harbour, your whirlpool
+          afterwards.</p>
+          <ul>
+            <li><b>⚔️ Challenge them</b> — one of the three duel games. The loser hands over
+              ${esc(String(BRAWL_STAKES))} gold, or a random item from their bag if their pockets are
+              empty. <b>Nobody is moved</b> — you just have to share the island.</li>
+            <li><b>🕊️ Come in peace</b> — offer a pact. The other captain decides, in secret,
+              whether to take it.</li>
+          </ul>
+          <p>A <b>pact</b> means: every item either of you uses works for <b>both</b> of you — a Red
+          Potion shows each of you your own surroundings, a Blue Potion banks a turn for each, a
+          Compass Feather points from wherever each of you is standing. Neither can be caught in the
+          other's traps, and you can hand gold over whenever you meet.</p>
+          <p class="soft">Challenging an ally breaks the pact on the spot. And the pact ends by
+          itself the moment one of you is holding the Flamingo — there is only ever one champion.</p>
+        </section>
+
+        <section class="guide-card">
+          <h3>Duels</h3>
+          <p>Warheads and rival captains settle it with one of three games, picked by the sea. Against
+          another captain both of you choose <b>in secret</b> — pass the device, no peeking.</p>
+          <ul>
+            ${Object.values(DUEL_GAMES)
+              .map((g) => `<li><b>${esc(g.name)}</b> — ${esc(g.brief)} <small>${esc(g.hint)}</small></li>`)
+              .join('')}
+          </ul>
+          <p class="soft">Kaelen's Cursed Grip ignores all three and simply wins. A Barnacle Shield lets
+          you lose one without losing the bird or your footing.</p>
         </section>
 
         <section class="guide-card">
@@ -117,17 +162,28 @@ export function guideScreen(onBack: () => void): HTMLElement {
         </section>
 
         <section class="guide-card">
-          <h3>The bag</h3>
-          <ul>
-            ${Object.values(ITEMS)
-              .map(
-                (i) =>
-                  `<li>${i.emoji} <b>${esc(i.name)}</b> — ${esc(i.description)} ${
-                    i.price > 0 ? `<small>(${i.price}g at harbours)</small>` : '<small>(found, never sold)</small>'
-                  }</li>`,
-              )
-              .join('')}
-          </ul>
+          <h3>The bag, the boat and the wardrobe</h3>
+          <p class="soft">Gold is scarce on purpose — a generous village pays about one cheap potion, so
+          the good gear takes several. Harbours stock three shelves and never quite the same ones.</p>
+          ${ITEM_GROUPS.map(
+            ([title, kinds, note]) => `
+            <div class="guide-shelf">
+              <b>${title}</b> <small>${esc(note)}</small>
+              <ul>
+                ${Object.values(ITEMS)
+                  .filter((i) => kinds.includes(i.kind))
+                  .map(
+                    (i) =>
+                      `<li>${i.emoji} <b>${esc(i.name)}</b> — ${esc(i.description)} ${
+                        i.price > 0
+                          ? `<small>(${i.price}g)</small>`
+                          : '<small>(found, never sold)</small>'
+                      }</li>`,
+                  )
+                  .join('')}
+              </ul>
+            </div>`,
+          ).join('')}
         </section>
 
         <section class="guide-card">

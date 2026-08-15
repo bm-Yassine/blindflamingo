@@ -26,8 +26,14 @@ const HOW_TO_PLAY = `
       compass direction and sail.</li>
     <li>Every island does something — fortune wheels, shops, duels, whirlpools,
       a shadow realm. Some currents only flow one way.</li>
-    <li>Whoever finds the Flamingo glows. Everyone can see it. Catch the carrier on
-      their island and duel them (rock, paper, scissors) to steal the bird.</li>
+    <li>Gold is tight. Harbours sell potions, traps, companions and very silly hats,
+      and none of it is cheap.</li>
+    <li>Land where another captain is standing and you pick: <b>challenge</b> them
+      (the loser pays gold, or an item, and nobody moves) or <b>come in peace</b> and
+      offer a <b>pact</b> — shared item effects, safe traps, an open purse.</li>
+    <li>The moment someone finds the Flamingo, <b>every other compass burns pink</b>
+      toward them. Catch them and duel — the winner keeps the bird, the loser is
+      shoved onto a neighbouring island.</li>
     <li>Carry the Flamingo to the <b>home island</b> to win.</li>
   </ul>
   <p class="soft">1 player works too — it's just you, the isles, and a very judgmental bird.</p>

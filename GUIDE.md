@@ -18,10 +18,32 @@ Once every few centuries, the Flamingo reappears on a hidden isle. Whoever seize
 
 ## How to win
 
-- Somewhere out there is the Flamingo, disguised as a quiet island. Find it and it follows you — **everyone can see you glow**.
+- Somewhere out there is the Flamingo, disguised as a quiet island. Find it and it follows you.
+- The moment it is found, **every other captain's compass burns pink** along the shortest heading to whoever is holding it. You cannot hide. You can only be faster.
 - Carry it to the **home island** to win.
-- Anyone who lands on the carrier's island forces a **steal duel** — rock–paper–scissors, the bird follows the winner. A carrier who blunders into an ambush gets dueled too.
+- Meet the carrier — either way round — and you **duel** for the bird. The winner keeps it; the loser is shoved into their boat and dumped on a neighbouring island.
 - Playing solo? It's you, the isles, and a very judgmental bird. Race your own round count.
+
+## Meeting another captain
+
+Land where someone is already standing and you choose how that goes. Either way the island itself waits its turn — you still get your wheel, your harbour, your whirlpool afterwards.
+
+- **⚔️ Challenge them** — one of the three duel games. The loser hands over 10 gold, or a random item from their bag if their pockets are empty. **Nobody is moved** — you just have to share the island.
+- **🕊️ Come in peace** — offer a pact. The other captain decides, in secret, whether to take it.
+
+A **pact** means every item either of you uses works for **both** of you: a Red Potion shows each of you your own surroundings, a Blue Potion banks a turn for each, a Compass Feather points from wherever each of you happens to be standing. Neither of you can be caught in the other's traps, and gold can change hands whenever you meet.
+
+Challenging an ally breaks the pact on the spot. And the pact ends by itself the moment one of you is holding the Flamingo — there is only ever one champion.
+
+## Duels
+
+Warheads and rival captains settle it with one of three games, picked by the sea. Against another captain both of you choose **in secret** — the game curtains the screen and tells you to pass the device.
+
+- **Rock, Paper, Scissors** — old rules, throw on three.
+- **Read the Tide** — the sea has already picked a number between 1 and 20. Closest guess wins; an exact tie leaves you both soaked.
+- **Dive for It** — say how deep you will dive, 1 to 10, without knowing where the reef starts. Deeper wins, but dive past the reef and you surface with nothing.
+
+Kaelen's Cursed Grip ignores all three and simply wins. A Barnacle Shield lets you lose one without losing the bird or your footing.
 
 ## The captains
 
@@ -29,7 +51,7 @@ You don't name your hero — you become one of them. Four captains, two women an
 
 **Kaelen** — Half-Orc, *the Cursed Arm*
 A mercenary who once guarded the sorcerer-kings' vaults. When the empire tried to cage the Flamingo, the backlash burned itself into his sword arm — it glows pink, it aches at dawn, and it is slowly spreading. The wish is his cure. He tells the others he's just here for the gold. He is not.
-*Ability — Cursed Grip: automatically win your next rock-paper-scissors duel (every 5 turns).*
+*Ability — Cursed Grip: automatically win your next duel, whichever game the sea picks (every 5 turns).*
 
 **Lysandra** — Elf, *the Leaf-Listener*
 A warden of the drowned forests. The wind still whispers to her in the old tongue, and lately every whisper is the same word: dawn. She seeks the Flamingo not for a wish but to set it free — she believes the isles will mend themselves if the guardian returns home. The others don't need to know that her home and the Flamingo's home are not the same place.
@@ -57,22 +79,46 @@ The heart of the old realm — whatever the Shattering didn't swallow. Twenty-ni
 - 🌴 **Quiet isles** — nothing but flavor, ferns, and the occasional lie. The Flamingo hides on one of them.
 - 🎡 **Villages** — the villagers welcome you with their fortune wheel. Usually generous. Usually.
 - 🏜️ **Wastes** — harsh places with a crueler wheel. The heat shakes items out of bags.
-- ⚓ **Harbours** — fishermen sell potions, traps, feathers and whistles for gold.
-- ⚔️ **War islands** — rock–paper–scissors with the warheads, 10 gold on the line.
+- ⚓ **Harbours** — three shelves: everyday crates on the pier, one expensive thing behind the counter (not always in stock), and a curio stall selling hats.
+- ⚔️ **War islands** — a duel with the warheads, 8 gold on the line.
 - 🌀 **Whirlpools** — your next sail goes somewhere random, compass be damned.
 - 🌑 **The Shadow Realm** — the wheel here only knows how to take.
-- 🐧 **Penguin colonies** — visit once and a penguin adopts you. Come back with your penguin and the colony throws a parade.
+- 🐧 **Penguin colonies** — visit once and a penguin adopts you; it fishes for you every turn. Come back with your penguin and the colony throws a parade.
 
 Sensing an island's direction (potion or elf ears) tells you its *vibe* — "it sounds lively", "you hear drums" — but the isles are allowed to lie about being quiet.
 
-## The bag
+## Gold
 
-- 🧪 **Red Potion** (3g) — reveal the islands around you.
-- 💧 **Blue Potion** (4g) — play one more turn.
-- 🪤 **Trap** (15g) — leave it on an island; the next visitor loses their event and 5 gold to you.
-- 🪶 **Compass Feather** (12g) — points, roughly, toward the Flamingo (or whoever carries it).
-- 🐧 **Penguin Whistle** (5g) — summons a penguin. The penguin decides the rest.
-- 📜 **Old Letter** (found, never sold) — salt-stained fragments from before the Shattering. Reading can only help.
+Everyone starts with 12. A generous village pays about 10, the wastes take about as much back, and the warheads are worth 8 a fight. That is the whole economy — which means the 38g parrot is a genuine decision, not a formality. Gold you did not spend is gold the Shadow Wheel can still take off you.
+
+## The bag, the boat and the wardrobe
+
+**🎒 Carried** — used once, from your bag
+
+- 🧪 **Red Potion** (9g) — reveal every island around you: names, directions, vibes.
+- 💧 **Blue Potion** (14g) — sail twice; you get one more turn after this one.
+- 🧉 **Green Potion** (11g) — the currents forget their manners: sail one-way currents backwards this turn.
+- 🐧 **Penguin Whistle** (7g) — summons a penguin. The penguin decides the rest.
+- 🔭 **Salt-Pitted Spyglass** (19g) — pick a direction and see *two* islands deep along it.
+- 🪶 **Compass Feather** (24g) — points, roughly, toward the Flamingo (or whoever carries it).
+- 🛡️ **Barnacle Shield** (34g) — absorbs one lost duel: you keep the Flamingo and your footing.
+- 📜 **Old Letter** (found, never sold) — fragments from before the Shattering. Reading can only help.
+
+**🪤 Left behind** — dropped on an island for whoever comes next
+
+- 🪤 **Bear Trap** (20g) — the next visitor loses their island event and 8 gold to you.
+- 🎯 **Decoy Flamingo** (26g) — painted driftwood. The next visitor "finds the Flamingo" — for about four seconds.
+
+**🐧 Companions** — permanent; they live on your boat and work every turn
+
+- 🐧 **Penguin** (free, from a colony or a whistle) — fishes while you sail: +1 gold at the start of each of your turns.
+- 🦜 **Chart Parrot** (38g) — every turn it squawks the name of one island next to you.
+- 🦀 **Lucky Crab** (32g) — pinches the purse shut: every gold loss you take is halved.
+- 🐈 **Ship Cat** (27g) — finds every trap and decoy before you do, and eats the bait.
+
+**🎩 Curios** — permanent, useless, worth every coin. They show up on your portrait and on the ending screen.
+
+- 🌺 **Flower Wreath** (15g), 🕶️ **Sea Shades** (18g), 🪖 **Captain's Tricorn** (22g), 👑 **Crown of Dawn** (48g).
 
 ## The wheels
 

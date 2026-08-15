@@ -4,7 +4,7 @@ A chill turn-based island crawler for 1–4 players on one screen — couch game
 
 Somewhere in the Shattered Isles hides the **Flamingo of Dawn**. Find it, seize it, and carry it home. There is just one problem: **you cannot see the map.** Ever. Every captain opens a whiteboard on their phone (the menu shows a QR to tldraw.com) and draws their own map as they sail — wrong turns, one-way currents, penguin sightings and all.
 
-Once someone grabs the Flamingo, everyone can see them glow. Catch them on their island and duel (rock–paper–scissors) to steal the bird. The journey is shared. The ending is claimed alone.
+Once someone grabs the Flamingo, **every other compass in the archipelago burns pink** and points the shortest way to them. Catch them and duel — rock–paper–scissors, a guess at the tide, or a dive for the reef, chosen in secret by both captains. The winner keeps the bird; the loser gets shoved onto a neighbouring island. The journey is shared. The ending is claimed alone.
 
 ## Running it
 
@@ -27,9 +27,13 @@ Open the URL and:
 
 - **2 maps** — *The Drift* (small, friendly) and *The Shattered Isles* (29 islands, one-way currents, random spawns — ported from the original C++ version of this game)
 - **4 captains** — Kaelen, Lysandra, Dravos and Myrrha (you don't type a name; you *become* one of them), each with a unique ability and their own reason for chasing the bird
-- **3 fortune wheels** (good / bad / shadow) with diminishing repeat-probabilities, so fate doesn't stutter
-- Harbour shops, war-island duels, whirlpools, a shadow realm, penguin colonies, traps, old letters, a compass feather, and a penguin whistle that summons exactly what it says
-- The sky changes color with every island you land on
+- **3 fortune wheels** (good / bad / shadow) with diminishing repeat-probabilities, so fate doesn't stutter — and the reward only lands once you've watched the wheel stop and taken it
+- **3 duel games** — rock–paper–scissors, closest-guess-the-tide, and a push-your-luck dive — played hot-seat, both captains choosing behind a curtain
+- **Meet a rival and choose**: challenge them (loser pays gold, or an item if they're broke — nobody moves) or offer a **pact**, where every item either of you uses works for both, neither can be caught in the other's traps, and gold changes hands freely. Only one of you can carry the bird home, though
+- **A tight gold economy**: harbours stock three shelves (everyday crates, one expensive thing behind the counter, and a curio stall of hats), and almost nothing is an impulse buy
+- Potions, a spyglass, a compass feather, bear traps, decoy flamingos, a barnacle shield, and **companions** — a penguin that fishes for you, a parrot that names your neighbours, a crab that halves your losses, a cat that eats traps
+- Whirlpools, a shadow realm, penguin colonies, old letters, and cosmetics that do nothing at all
+- Every island is drawn from its own seed, so no two villages, wastes or quiet isles look alike; sailing between them is an animated crossing, and the sky changes color with every landfall
 
 Full lore, characters, items and rules: **[GUIDE.md](GUIDE.md)** (also in-game under 📖 Almanac).
 

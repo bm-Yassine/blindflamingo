@@ -4,10 +4,12 @@
 // Run with: npx tsx test/sim.ts   (or esbuild-bundle + node)
 
 import { Game } from '../src/engine/game';
-import type { Arrival, Rps } from '../src/engine/game';
+import type { Arrival, DuelSetup } from '../src/engine/game';
+import type { DuelMove, Rps } from '../src/engine/types';
 import { MAPS } from '../src/data/maps';
 import { CHARACTERS } from '../src/data/characters';
 import { characterById } from '../src/data/characters';
+import { ITEMS } from '../src/data/items';
 
 let failures = 0;
 
@@ -24,6 +26,11 @@ function rnd(n: number): number {
   return Math.floor(Math.random() * n);
 }
 
+function randomMove(setup: DuelSetup): DuelMove {
+  if (setup.gameId === 'rps') return { kind: 'rps', value: RPS[rnd(3)] };
+  return { kind: 'number', value: 1 + rnd(setup.gameId === 'tide' ? 20 : 10) };
+}
+
 function assertInvariants(game: Game, label: string): void {
   for (const p of game.state.players) {
     check(p.gold >= 0, `${label}: negative gold (${p.gold}) for ${p.name}`);
@@ -31,24 +38,115 @@ function assertInvariants(game: Game, label: string): void {
       game.mapDef.islands.some((i) => i.id === p.islandId),
       `${label}: player on unknown island ${p.islandId}`,
     );
+    for (const id of [...p.items, ...p.companions, ...p.cosmetics]) {
+      check(ITEMS[id] !== undefined, `${label}: unknown item id "${id}"`);
+    }
+    check(
+      new Set(p.companions).size === p.companions.length,
+      `${label}: duplicate companion for ${p.name}`,
+    );
+    check(
+      new Set(p.cosmetics).size === p.cosmetics.length,
+      `${label}: duplicate cosmetic for ${p.name}`,
+    );
   }
+  // pacts must always be mutual, and nobody allies with themselves
+  for (const p of game.state.players) {
+    for (const id of p.allies) {
+      check(id !== p.id, `${label}: ${p.name} has a pact with themselves`);
+      check(
+        game.state.players[id]?.allies.includes(p.id) === true,
+        `${label}: one-sided pact between ${p.name} and player ${id}`,
+      );
+    }
+    check(new Set(p.allies).size === p.allies.length, `${label}: duplicate pact for ${p.name}`);
+  }
+
   const carriers = game.state.players.filter((p) => p.hasFlamingo).length;
   check(carriers <= 1, `${label}: ${carriers} flamingo carriers`);
   if (game.state.flamingoSeized && game.state.winner === null) {
     check(carriers === 1, `${label}: flamingo seized but no carrier`);
   }
+
+  // the pink compass must only ever point at somebody who exists
+  const hint = game.flamingoHint();
+  if (hint.active) {
+    check(game.state.flamingoSeized, `${label}: hint active before the bird was found`);
+    check(!game.player.hasFlamingo, `${label}: the carrier is being pointed at themselves`);
+    const legal = new Set(game.availableDirs());
+    for (const d of hint.dirs) check(legal.has(d), `${label}: hint points at illegal exit ${d}`);
+  }
+}
+
+function settleDuel(game: Game, setup: DuelSetup): boolean {
+  const before = game.state.players.map((p) => p.islandId);
+  const result = game.resolveDuel(
+    setup,
+    randomMove(setup),
+    setup.defender !== null ? randomMove(setup) : undefined,
+  );
+  if (setup.kind === 'steal' && result.outcome !== 'draw') {
+    check(
+      result.pushed !== null || result.notes.some((n) => /Shield|nowhere/.test(n)),
+      'decisive steal duel neither pushed the loser nor explained why',
+    );
+  }
+  if (setup.kind === 'brawl') {
+    // a scuffle must never relocate anybody
+    check(result.pushed === null, 'a brawl pushed somebody off the island');
+    game.state.players.forEach((p, i) =>
+      check(p.islandId === before[i], `a brawl moved ${p.name}`),
+    );
+    check(!result.flamingoMoved, 'a brawl moved the Flamingo');
+  }
+  return result.won;
 }
 
 function playArrival(game: Game, arrival: Arrival, depth = 0): void {
   if (arrival.won) return;
   if (arrival.duel) {
-    const result = game.resolveDuel(arrival.duel, RPS[rnd(3)]);
-    if (result.won) return;
+    if (settleDuel(game, arrival.duel)) return;
+  }
+  if (arrival.encounter) {
+    const enc = arrival.encounter;
+    const other = game.state.players[enc.otherId];
+    check(!other.hasFlamingo && !game.player.hasFlamingo, 'encounter offered with the bird in play');
+    let fought = false;
+    if (Math.random() < 0.5) {
+      fought = true;
+      if (settleDuel(game, game.challenge(enc.otherId))) return;
+      check(
+        !game.player.allies.includes(enc.otherId),
+        'challenging did not break the pact',
+      );
+    } else {
+      if (!enc.allied && Math.random() < 0.7) {
+        game.formPact(enc.otherId);
+        check(
+          game.player.allies.includes(enc.otherId) && other.allies.includes(game.player.id),
+          'pact is not symmetric',
+        );
+      }
+      if (game.player.allies.includes(enc.otherId) && Math.random() < 0.5) {
+        const mine = game.player.gold;
+        const theirs = other.gold;
+        game.shareGold(enc.otherId, rnd(mine + 1));
+        check(game.player.gold + other.gold === mine + theirs, 'sharing gold minted gold');
+      }
+    }
+    void fought;
+    // the island still gets its turn once the meeting is over
+    playArrival(game, game.resumeArrival(), depth);
+    return;
   }
   if (arrival.shop) {
-    // sometimes buy something affordable
-    for (const id of arrival.shop) {
-      if (Math.random() < 0.3) game.buy(id);
+    const forSale = [
+      ...arrival.shop.crates,
+      ...(arrival.shop.deepShelf ? [arrival.shop.deepShelf] : []),
+      ...arrival.shop.curios,
+    ];
+    for (const id of forSale) {
+      if (Math.random() < 0.4) game.buy(id);
     }
   }
   // myrrhan sometimes flips the coin
@@ -65,7 +163,15 @@ function playArrival(game: Game, arrival: Arrival, depth = 0): void {
   }
 }
 
-function playGame(mapId: string, playerCount: number, maxTurns: number): { won: boolean; turns: number } {
+interface Result {
+  won: boolean;
+  turns: number;
+  goldSpent: number;
+  finalGold: number;
+  purchases: number;
+}
+
+function playGame(mapId: string, playerCount: number, maxTurns: number): Result {
   const chars = [...CHARACTERS].sort(() => Math.random() - 0.5).slice(0, playerCount);
   const game = Game.newGame(
     mapId,
@@ -73,9 +179,14 @@ function playGame(mapId: string, playerCount: number, maxTurns: number): { won: 
   );
 
   let turns = 0;
+  let purchases = 0;
+  let goldSpent = 0;
+
   while (game.state.winner === null && turns < maxTurns) {
     turns++;
+    game.turnStart();
     const p = game.player;
+    const before = { gold: p.gold, owned: p.items.length + p.companions.length + p.cosmetics.length };
 
     // sometimes use an ability
     if (p.abilityCooldown === 0 && Math.random() < 0.25) {
@@ -84,7 +195,8 @@ function playGame(mapId: string, playerCount: number, maxTurns: number): { won: 
     }
     // sometimes use a random item
     if (p.items.length > 0 && Math.random() < 0.3) {
-      game.useItem(p.items[rnd(p.items.length)]);
+      const id = p.items[rnd(p.items.length)];
+      game.useItem(id, Game.needsDirection(id) ? game.availableDirs()[0] : undefined);
     }
 
     const dirs = game.availableDirs();
@@ -95,6 +207,12 @@ function playGame(mapId: string, playerCount: number, maxTurns: number): { won: 
     playArrival(game, arrival);
     assertInvariants(game, `${mapId} turn ${turns}`);
 
+    const owned = p.items.length + p.companions.length + p.cosmetics.length;
+    if (owned > before.owned && p.gold < before.gold) {
+      purchases += owned - before.owned;
+      goldSpent += before.gold - p.gold;
+    }
+
     if (game.state.winner !== null) break;
     game.endTurn();
 
@@ -103,7 +221,14 @@ function playGame(mapId: string, playerCount: number, maxTurns: number): { won: 
     check(JSON.parse(json).players.length === playerCount, 'state not serializable');
   }
 
-  return { won: game.state.winner !== null, turns };
+  const winner = game.state.winner !== null ? game.state.players[game.state.winner] : game.player;
+  return {
+    won: game.state.winner !== null,
+    turns,
+    goldSpent,
+    finalGold: winner.gold,
+    purchases,
+  };
 }
 
 // ---------------------------------------------------------------- run
@@ -112,10 +237,14 @@ for (const map of MAPS) {
   for (const players of [1, 2, 3, 4]) {
     let wins = 0;
     let totalTurns = 0;
+    let totalGold = 0;
+    let totalBought = 0;
     const games = 250;
     for (let g = 0; g < games; g++) {
       const cap = map.id === 'drift' ? 400 : 1500;
       const res = playGame(map.id, players, cap);
+      totalGold += res.finalGold;
+      totalBought += res.purchases;
       if (res.won) {
         wins++;
         totalTurns += res.turns;
@@ -123,7 +252,8 @@ for (const map of MAPS) {
     }
     const avg = wins > 0 ? Math.round(totalTurns / wins) : 0;
     console.log(
-      `${map.id} / ${players}p: ${wins}/${games} games finished, avg ${avg} turns (~${Math.round(avg / players)} rounds) when won`,
+      `${map.id} / ${players}p: ${wins}/${games} finished, avg ${avg} turns (~${Math.round(avg / players)} rounds), ` +
+        `winner ends on ${Math.round(totalGold / games)}g, ${(totalBought / games).toFixed(1)} items bought/game`,
     );
     check(wins > games * 0.9, `${map.id}/${players}p: too many unfinished games (${wins}/${games})`);
   }
@@ -136,6 +266,56 @@ for (const map of MAPS) {
   const { notes } = game.useItem('compassFeather');
   check(notes.length > 0, 'feather said nothing');
   console.log(`feather from start: "${notes[0]}"`);
+}
+
+// the pink compass must actually shorten the distance to the carrier
+{
+  const game = Game.newGame('shattered', [
+    { name: 'A', characterId: 'kaelen' },
+    { name: 'B', characterId: 'lysandra' },
+  ]);
+  const [a, b] = game.state.players;
+  a.hasFlamingo = true;
+  game.state.flamingoSeized = true;
+  game.state.current = 1;
+
+  let checked = 0;
+  for (const island of game.mapDef.islands) {
+    b.islandId = island.id;
+    if (island.id === a.islandId) continue;
+    const hint = game.flamingoHint();
+    if (hint.dirs.length === 0) continue;
+    checked++;
+    const exits = game.exits(island.id);
+    const dists = exits.map((e) => ({ dir: e.dir, d: hopsBetween(game, e.to, a.islandId) }));
+    const best = Math.min(...dists.map((d) => d.d));
+    for (const dir of hint.dirs) {
+      const got = dists.find((d) => d.dir === dir)!;
+      check(got.d === best, `hint ${dir} from ${island.id} is not the shortest way to the carrier`);
+    }
+  }
+  console.log(`pink compass verified from ${checked} islands`);
+}
+
+function hopsBetween(game: Game, from: string, to: string): number {
+  if (from === to) return 0;
+  const seen = new Set([from]);
+  let frontier = [from];
+  let steps = 0;
+  while (frontier.length > 0) {
+    steps++;
+    const next: string[] = [];
+    for (const id of frontier) {
+      for (const e of game.exits(id)) {
+        if (seen.has(e.to)) continue;
+        if (e.to === to) return steps;
+        seen.add(e.to);
+        next.push(e.to);
+      }
+    }
+    frontier = next;
+  }
+  return Infinity;
 }
 
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} FAILURES`);

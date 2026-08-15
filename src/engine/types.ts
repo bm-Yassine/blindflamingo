@@ -20,7 +20,7 @@ export type IslandType =
   | 'village'   // good wheel
   | 'desert'    // bad wheel
   | 'harbour'   // shop
-  | 'war'       // rock-paper-scissors duel vs the warheads
+  | 'war'       // duel vs the warheads
   | 'teleport'  // next move goes somewhere random
   | 'shadow'    // shadow realm, shadow wheel
   | 'penguin'   // they were penguins after all
@@ -75,14 +75,32 @@ export interface CharacterDef {
   colors: { main: string; accent: string };
 }
 
+// ------------------------------------------------------------------ items
+
+export type ItemKind =
+  | 'consumable' // used from the bag, then gone
+  | 'placeable'  // left behind on an island for the next visitor
+  | 'companion'  // permanent, sits on your boat and does something every turn
+  | 'cosmetic'   // permanent, does nothing but look expensive
+  | 'lore';      // found, never sold
+
+export type CosmeticSlot = 'hat' | 'face';
+
 export interface ItemDef {
   id: string;
   name: string;
   description: string;
+  /** harbour price in gold — 0 means it is never for sale */
   price: number;
-  /** items with charm are little easter eggs */
   emoji: string;
+  kind: ItemKind;
+  /** which harbour shelf it can be stocked on (0 = never stocked) */
+  tier: 0 | 1 | 2 | 3;
+  /** cosmetics only: where it is worn */
+  slot?: CosmeticSlot;
 }
+
+// ------------------------------------------------------------------ wheels
 
 export interface WheelSegment {
   id: string;
@@ -98,3 +116,44 @@ export interface WheelDef {
   name: string;
   segments: WheelSegment[];
 }
+
+// ------------------------------------------------------------------ duels
+
+/** the three ways captains settle an argument at sea */
+export type DuelGameId = 'rps' | 'tide' | 'dive';
+
+export type Rps = 'rock' | 'paper' | 'scissors';
+
+export type DuelMove =
+  | { kind: 'rps'; value: Rps }
+  | { kind: 'number'; value: number };
+
+export interface DuelGameDef {
+  id: DuelGameId;
+  name: string;
+  /** what the challenger is told before choosing */
+  brief: string;
+  /** short reminder shown under the choices */
+  hint: string;
+}
+
+export const DUEL_GAMES: Record<DuelGameId, DuelGameDef> = {
+  rps: {
+    id: 'rps',
+    name: 'Rock, Paper, Scissors',
+    brief: 'Old rules. Throw on three.',
+    hint: 'rock crushes scissors · scissors cut paper · paper wraps rock',
+  },
+  tide: {
+    id: 'tide',
+    name: 'Read the Tide',
+    brief: 'The sea has already picked a number between 1 and 20. Guess closest.',
+    hint: 'closest guess wins — an exact tie leaves you both soaked',
+  },
+  dive: {
+    id: 'dive',
+    name: 'Dive for It',
+    brief: 'Say how deep you will dive, 1 to 10. Nobody knows where the reef starts.',
+    hint: 'deeper wins — but dive past the reef and you surface with nothing',
+  },
+};

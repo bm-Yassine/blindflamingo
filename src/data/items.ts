@@ -1,47 +1,187 @@
 import type { ItemDef } from '../engine/types';
 
+// The bag, the boat and the wardrobe.
+//
+// Gold is meant to be scarce: a good wheel pays around 10, so a tier-1 potion is
+// "one lucky village", a tier-2 tool is "a good afternoon", and the tier-3
+// shelf is something you save for. Cosmetics exist purely to eat the gold of
+// captains who got greedy instead of getting the bird.
+
 export const ITEMS: Record<string, ItemDef> = {
+  // ---------------------------------------------------------- potions (tier 1)
   redPotion: {
     id: 'redPotion',
     name: 'Red Potion',
-    description: 'Reveal the islands around you.',
-    price: 3,
+    description: 'Reveal every island around you — names, directions and vibes.',
+    price: 9,
     emoji: '\u{1F9EA}',
+    kind: 'consumable',
+    tier: 1,
   },
   bluePotion: {
     id: 'bluePotion',
     name: 'Blue Potion',
-    description: 'Play one more turn.',
-    price: 4,
+    description: 'Sail twice: you get one more turn after this one.',
+    price: 14,
     emoji: '\u{1F4A7}',
+    kind: 'consumable',
+    tier: 1,
   },
-  trap: {
-    id: 'trap',
-    name: 'Trap',
-    description: 'Leave it on this island. The next visitor loses their island event and 5 gold.',
-    price: 15,
-    emoji: '\u{1FAA4}',
-  },
-  compassFeather: {
-    id: 'compassFeather',
-    name: 'Compass Feather',
-    description: 'A pink feather that points, roughly, toward the Flamingo.',
-    price: 12,
-    emoji: '\u{1FAB6}',
+  greenPotion: {
+    id: 'greenPotion',
+    name: 'Green Potion',
+    description: 'The currents forget their manners — sail one-way currents backwards this turn.',
+    price: 11,
+    emoji: '\u{1F9C9}',
+    kind: 'consumable',
+    tier: 1,
   },
   penguinWhistle: {
     id: 'penguinWhistle',
     name: 'Penguin Whistle',
     description: 'Summons a penguin. The penguin decides the rest.',
-    price: 5,
+    price: 7,
     emoji: '\u{1F427}',
+    kind: 'consumable',
+    tier: 1,
+  },
+
+  // ---------------------------------------------------------- tools (tier 2)
+  compassFeather: {
+    id: 'compassFeather',
+    name: 'Compass Feather',
+    description: 'A pink feather that points, roughly, toward the Flamingo.',
+    price: 24,
+    emoji: '\u{1FAB6}',
+    kind: 'consumable',
+    tier: 2,
+  },
+  spyglass: {
+    id: 'spyglass',
+    name: 'Salt-Pitted Spyglass',
+    description: 'Pick a direction and see two islands deep along it.',
+    price: 19,
+    emoji: '\u{1F52D}',
+    kind: 'consumable',
+    tier: 2,
+  },
+  trap: {
+    id: 'trap',
+    name: 'Bear Trap',
+    description: 'Left on this island. The next visitor loses their island event and 8 gold to you.',
+    price: 20,
+    emoji: '\u{1FAA4}',
+    kind: 'placeable',
+    tier: 2,
+  },
+  decoy: {
+    id: 'decoy',
+    name: 'Decoy Flamingo',
+    description: 'Painted driftwood. The next visitor "finds the Flamingo" — for about four seconds.',
+    price: 26,
+    emoji: '\u{1F3AF}',
+    kind: 'placeable',
+    tier: 2,
+  },
+
+  // ---------------------------------------------------------- the deep shelf (tier 3)
+  barnacleShield: {
+    id: 'barnacleShield',
+    name: 'Barnacle Shield',
+    description: 'Crusted and stubborn. Absorbs one lost duel: you keep the Flamingo and your footing.',
+    price: 34,
+    emoji: '\u{1F6E1}️',
+    kind: 'consumable',
+    tier: 3,
+  },
+  chartParrot: {
+    id: 'chartParrot',
+    name: 'Chart Parrot',
+    description: 'Companion. Every turn it squawks the name of one island next to you.',
+    price: 38,
+    emoji: '\u{1F99C}',
+    kind: 'companion',
+    tier: 3,
+  },
+  luckyCrab: {
+    id: 'luckyCrab',
+    name: 'Lucky Crab',
+    description: 'Companion. Pinches the purse shut: every gold loss you take is halved.',
+    price: 32,
+    emoji: '\u{1F980}',
+    kind: 'companion',
+    tier: 3,
+  },
+  shipCat: {
+    id: 'shipCat',
+    name: 'Ship Cat',
+    description: 'Companion. Finds every trap and decoy before you do, and eats the bait.',
+    price: 27,
+    emoji: '\u{1F408}',
+    kind: 'companion',
+    tier: 3,
+  },
+
+  // ---------------------------------------------------------- cosmetics (curio stall)
+  tricorn: {
+    id: 'tricorn',
+    name: "Captain's Tricorn",
+    description: 'Does absolutely nothing. Looks like it does everything.',
+    price: 22,
+    emoji: '\u{1FA96}',
+    kind: 'cosmetic',
+    tier: 2,
+    slot: 'hat',
+  },
+  flowerWreath: {
+    id: 'flowerWreath',
+    name: 'Flower Wreath',
+    description: 'Woven by villagers who assumed you would not make it back.',
+    price: 15,
+    emoji: '\u{1F33A}',
+    kind: 'cosmetic',
+    tier: 1,
+    slot: 'hat',
+  },
+  dawnCrown: {
+    id: 'dawnCrown',
+    name: 'Crown of Dawn',
+    description: 'Gold, ridiculous, visible from three islands away.',
+    price: 48,
+    emoji: '\u{1F451}',
+    kind: 'cosmetic',
+    tier: 3,
+    slot: 'hat',
+  },
+  seaShades: {
+    id: 'seaShades',
+    name: 'Sea Shades',
+    description: 'Smoked glass. Nobody can tell which way you are looking. Including you.',
+    price: 18,
+    emoji: '\u{1F576}️',
+    kind: 'cosmetic',
+    tier: 2,
+    slot: 'face',
+  },
+
+  // ---------------------------------------------------------- found, never sold
+  penguin: {
+    id: 'penguin',
+    name: 'Penguin',
+    description: 'Companion. Fishes while you sail: +1 gold at the start of each of your turns.',
+    price: 0,
+    emoji: '\u{1F427}',
+    kind: 'companion',
+    tier: 0,
   },
   letter: {
     id: 'letter',
     name: 'Old Letter',
     description: 'Salt-stained paper from before the Shattering. Reading it can only help.',
-    price: 0, // not for sale — the wheels decide who finds one
+    price: 0,
     emoji: '\u{1F4DC}',
+    kind: 'lore',
+    tier: 0,
   },
 };
 
@@ -53,13 +193,40 @@ export const LETTERS: string[] = [
   '"…the penguins knew first. They always know first. Follow the honks."',
   '"…if you read this, the current took the third bottle too. The map is wrong. It was always wrong."',
   '"…the shadow fishermen pay double for memories. Do not sell them the good ones."',
+  '"…whoever carries the bird glows. That is not a blessing, that is a target."',
 ];
 
-/** items that can appear in harbour shops */
-export const SHOP_POOL = ['redPotion', 'bluePotion', 'trap', 'compassFeather', 'penguinWhistle'];
+const byTier = (tier: number, kinds: ItemDef['kind'][]): string[] =>
+  Object.values(ITEMS)
+    .filter((i) => i.tier === tier && kinds.includes(i.kind))
+    .map((i) => i.id);
 
-/** items the good wheel can gift (letters are found, never sold) */
-export const WHEEL_GIFT_POOL = ['redPotion', 'bluePotion', 'compassFeather', 'penguinWhistle', 'letter'];
+/** the crates on the pier: everyday gear, mostly tier 1 with a tier-2 tool mixed in */
+export const SHOP_CRATES = [
+  ...byTier(1, ['consumable', 'placeable']),
+  ...byTier(2, ['consumable', 'placeable']),
+];
+
+/** the shelf behind the counter: one expensive thing, and not always there */
+export const SHOP_DEEP_SHELF = byTier(3, ['consumable', 'companion']);
+
+/** the curio stall next door: hats for captains with more gold than sense */
+export const SHOP_CURIOS = Object.values(ITEMS)
+  .filter((i) => i.kind === 'cosmetic')
+  .map((i) => i.id);
+
+/**
+ * Items the good wheel can gift. Deliberately cheap: free tier-3 gear would
+ * make the harbours pointless.
+ */
+export const WHEEL_GIFT_POOL = [
+  'redPotion',
+  'bluePotion',
+  'greenPotion',
+  'penguinWhistle',
+  'letter',
+  'letter',
+];
 
 export function itemById(id: string): ItemDef {
   const item = ITEMS[id];
