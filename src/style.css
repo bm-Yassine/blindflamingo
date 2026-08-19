@@ -396,10 +396,12 @@ p { margin: 0.4em 0; }
 .who-info { min-width: 0; }
 .companions { display: flex; gap: 4px; margin-top: 4px; }
 .companion {
-  font-size: 1.05rem; line-height: 1;
+  font-size: 1.05rem; line-height: 0;
+  display: inline-flex; align-items: center;
   background: var(--paper-2); border: 1.5px solid rgba(58, 49, 77, 0.35);
-  border-radius: 8px; padding: 3px 5px; cursor: help;
+  border-radius: 8px; padding: 3px 4px; cursor: help;
 }
+.companion.pact { line-height: 1; padding: 3px 5px; }
 
 .bag {
   background: var(--paper); border: 3px solid var(--ink); border-radius: var(--radius);
@@ -408,10 +410,20 @@ p { margin: 0.4em 0; }
 .bag-title { font-weight: 700; margin-bottom: 6px; }
 .item-btn {
   font-family: inherit; font-size: 0.85rem;
+  display: inline-flex; align-items: center; gap: 6px;
   background: var(--paper-2); border: 2px solid var(--ink); border-radius: 999px;
-  padding: 5px 12px; margin: 3px; cursor: pointer;
+  padding: 5px 12px 5px 8px; margin: 3px; cursor: pointer;
+  color: var(--ink);
 }
 .item-btn:hover { background: #ffe3ec; }
+
+/* ------------------------------------------------ icons */
+
+/* Kenney board-game glyphs (CC0) for objects, hand-drawn SVG for anything alive */
+.icon { display: inline-block; vertical-align: -0.18em; flex-shrink: 0; }
+.chip .icon { vertical-align: -0.22em; margin-left: 2px; }
+.gold .icon { vertical-align: -0.22em; }
+.li-icon { display: inline-block; width: 24px; text-align: center; }
 
 .compass-holder { display: flex; justify-content: center; }
 .compass {
@@ -588,7 +600,7 @@ p { margin: 0.4em 0; }
 }
 .shop-item:hover:not(.off) { background: #ffe3ec; }
 .shop-item.off { opacity: 0.5; cursor: default; }
-.shop-emoji { font-size: 1.5rem; }
+.shop-emoji { font-size: 1.5rem; display: flex; align-items: center; width: 36px; flex-shrink: 0; }
 .shop-name { flex: 1; font-weight: 700; }
 .shop-name small { display: block; font-weight: 400; opacity: 0.7; }
 .shop-price { font-weight: 700; color: #b8863d; }
@@ -648,4 +660,76 @@ p { margin: 0.4em 0; }
 }
 .go-winner { display: flex; align-items: center; gap: 14px; justify-content: center; margin: 12px 0; }
 .epilogue { font-style: italic; opacity: 0.85; }
+.cosmetic-line { opacity: 0.7; font-size: 0.94em; }
 .go-stats { opacity: 0.6; font-size: 0.9em; }
+
+/* ------------------------------------------------ the ending scene */
+
+.go-scene { position: relative; display: flex; justify-content: center; overflow: hidden; border-radius: 14px; }
+.go-scene .party-flamingo { position: relative; z-index: 2; }
+.go-rays { position: absolute; inset: -40% -10%; opacity: 0; pointer-events: none; }
+
+/* Crown of Dawn: the whole sky decides to show off */
+.scene-crown .go-rays {
+  opacity: 1;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 78%,
+    rgba(247, 200, 115, 0.55) 0deg 8deg,
+    transparent 8deg 22deg
+  );
+  animation: rays-turn 26s linear infinite;
+}
+@keyframes rays-turn { to { rotate: 360deg; } }
+.scene-crown .go-card { box-shadow: 0 8px 0 rgba(58, 49, 77, 0.4), 0 0 60px rgba(247, 200, 115, 0.55); }
+.scene-crown h1 { color: #c99a3d; }
+
+/* Flower Wreath: petals, for a week */
+.go-petals { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.go-petals span {
+  position: absolute; top: -12%; left: calc(var(--i) * 11% + 3%);
+  width: 9px; height: 7px; border-radius: 60% 40% 55% 45%;
+  background: var(--pink);
+  opacity: 0.85;
+  animation: petal-fall 6s linear infinite;
+  animation-delay: calc(var(--i) * -0.7s);
+}
+.go-petals span:nth-child(3n) { background: #ffd9a0; }
+.go-petals span:nth-child(3n + 1) { background: #fff8ec; }
+@keyframes petal-fall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.9; }
+  100% { transform: translateY(190px) translateX(18px) rotate(320deg); opacity: 0; }
+}
+
+/* Sea Shades: the ceremony gets cool about it */
+.scene-shades .go-scene { background: linear-gradient(180deg, #ffd9a0, #ffb0c8 65%, #7fb3d5); }
+.scene-shades h1 { color: #4a4064; }
+
+/* Captain's Tricorn: a jauntier bird */
+.scene-tricorn .flamingo-fig { animation: bob 2.4s ease-in-out infinite; }
+
+/* ------------------------------------------------ titles */
+
+.badges-title { font-size: 1rem; margin-top: 18px; opacity: 0.75; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0 4px; }
+.badge {
+  background: var(--paper-2); border: 2px solid var(--ink); border-radius: 12px;
+  padding: 6px 12px; text-align: left; max-width: 220px;
+}
+.badge b { display: block; font-size: 0.92rem; }
+.badge small { opacity: 0.65; font-size: 0.78rem; }
+.badge.rare { border-color: var(--pink-deep); background: #ffe3ec; box-shadow: 0 0 14px rgba(255, 143, 179, 0.45); }
+.badge.signature { border-style: double; border-width: 4px; }
+
+.go-others { margin-top: 14px; }
+.go-other { display: flex; align-items: center; gap: 10px; text-align: left; margin: 8px 0; }
+.other-titles { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+.mini-badge {
+  font-size: 0.74rem; background: var(--paper-2); border: 1.5px solid rgba(58, 49, 77, 0.4);
+  border-radius: 999px; padding: 2px 9px;
+}
+.mini-badge.rare { border-color: var(--pink-deep); background: #ffe3ec; }
+
+@media (prefers-reduced-motion: reduce) {
+  .go-rays, .go-petals span { animation: none !important; }
+}

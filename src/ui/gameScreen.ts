@@ -23,6 +23,7 @@ import type {
 } from '../engine/game';
 import { characterById } from '../data/characters';
 import { itemById } from '../data/items';
+import { itemIcon, uiIcon } from './icons';
 import { WHEELS } from '../data/wheels';
 import type { Dir, DuelMove, Rps } from '../engine/types';
 import { DIR_LABEL, DUEL_GAMES } from '../engine/types';
@@ -205,7 +206,7 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
           ${pact ? `title="you have a pact with ${esc(q.name)}"` : ''}>
           <span class="chip-dot" style="background:${qc.colors.main}"></span>
           ${esc(q.name)} <b>${qv.gold}g</b>${pact ? ' 🤝' : ''}${qv.hasFlamingo ? ' 🦩' : ''}${qv.companions
-            .map((id) => itemById(id).emoji)
+            .map((id) => itemIcon(id, 16))
             .join('')}
         </div>`;
       })
@@ -236,13 +237,13 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
       ${portraitSVG(c, 64, v.cosmetics)}
       <div class="who-info">
         <b>${esc(p.name)}</b> <small>${esc(c.epithet)}</small>
-        <div class="gold">🪙 ${v.gold} gold</div>
+        <div class="gold">${uiIcon('gold', 18)} ${v.gold} gold</div>
         ${
           v.companions.length > 0 || v.allies.length > 0
             ? `<div class="companions">${v.companions
                 .map(
                   (id) =>
-                    `<span class="companion" title="${esc(itemById(id).description)}">${itemById(id).emoji}</span>`,
+                    `<span class="companion" title="${esc(itemById(id).description)}">${itemIcon(id, 22)}</span>`,
                 )
                 .join('')}${v.allies
                 .map((id) => {
@@ -268,7 +269,7 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
             .map((id, idx) => {
               const item = itemById(id);
               return `<button class="item-btn" data-item="${idx}" title="${esc(item.description)}">
-                ${item.emoji} ${esc(item.name)}</button>`;
+                ${itemIcon(id, 20)} ${esc(item.name)}</button>`;
             })
             .join(''));
 
@@ -716,7 +717,7 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
             (item.kind === 'cosmetic' && game.player.cosmetics.includes(id));
           const afford = game.player.gold >= item.price && !owned;
           return `<button class="shop-item ${afford ? '' : 'off'}" data-buy="${id}" ${afford ? '' : 'disabled'}>
-            <span class="shop-emoji">${item.emoji}</span>
+            <span class="shop-emoji">${itemIcon(id, 34)}</span>
             <span class="shop-name">${esc(item.name)} <small>${esc(item.description)}</small></span>
             <span class="shop-price">${owned ? 'owned' : `${item.price}g`}</span>
           </button>`;
@@ -732,7 +733,7 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
       ${shelf('Crates on the pier', stock.crates, 'everyday gear')}
       ${stock.deepShelf ? shelf('Behind the counter', [stock.deepShelf], 'they only unlock this for serious captains') : ''}
       ${shelf('Curio stall', stock.curios, 'no use whatsoever')}
-      <p class="gold-line">🪙 you have ${game.player.gold} gold</p>
+      <p class="gold-line">${uiIcon('gold', 18)} you have ${game.player.gold} gold</p>
       <button class="btn" data-act="leave">Leave the harbour</button>
     `;
 

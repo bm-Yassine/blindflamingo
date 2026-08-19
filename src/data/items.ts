@@ -126,7 +126,7 @@ export const ITEMS: Record<string, ItemDef> = {
   tricorn: {
     id: 'tricorn',
     name: "Captain's Tricorn",
-    description: 'Does absolutely nothing. Looks like it does everything.',
+    description: 'Useless at sea. The Flamingo, however, will want to try it on at the end.',
     price: 22,
     emoji: '\u{1FA96}',
     kind: 'cosmetic',
@@ -136,7 +136,7 @@ export const ITEMS: Record<string, ItemDef> = {
   flowerWreath: {
     id: 'flowerWreath',
     name: 'Flower Wreath',
-    description: 'Woven by villagers who assumed you would not make it back.',
+    description: 'Woven by villagers who assumed you would not make it back. Bring it home and they throw petals.',
     price: 15,
     emoji: '\u{1F33A}',
     kind: 'cosmetic',
@@ -146,7 +146,7 @@ export const ITEMS: Record<string, ItemDef> = {
   dawnCrown: {
     id: 'dawnCrown',
     name: 'Crown of Dawn',
-    description: 'Gold, ridiculous, visible from three islands away.',
+    description: 'Gold, ridiculous, visible from three islands away — and from orbit, if you actually win.',
     price: 48,
     emoji: '\u{1F451}',
     kind: 'cosmetic',
@@ -156,7 +156,7 @@ export const ITEMS: Record<string, ItemDef> = {
   seaShades: {
     id: 'seaShades',
     name: 'Sea Shades',
-    description: 'Smoked glass. Nobody can tell which way you are looking. Including you.',
+    description: 'Smoked glass. Nobody can tell which way you are looking — including you, including at the ceremony.',
     price: 18,
     emoji: '\u{1F576}️',
     kind: 'cosmetic',

@@ -167,40 +167,63 @@ function penguinFigure(x: number, y: number, s = 1, waddleClass = 'waddle'): str
 
 // ------------------------------------------------------------ the bird
 
-export function flamingoFigure(x: number, y: number, s = 1): string {
-  const uid = nextUid();
+/**
+ * The Flamingo of Dawn, exactly as she was drawn on day one. A fancier,
+ * more anatomical version was tried and rejected — this shape is the game's
+ * face, on the menu, on the hidden island, and on every ending.
+ *
+ * `cosmetics` lets the victory screen dress her in whatever the winning
+ * captain was wearing; everywhere else she is left alone.
+ */
+export function flamingoFigure(x: number, y: number, s = 1, cosmetics: string[] = []): string {
   return `<g transform="translate(${x},${y}) scale(${s})" class="flamingo-fig">
-    <defs>
-      <linearGradient id="fl-${uid}" x1="0" y1="0" x2="0.3" y2="1">
-        <stop offset="0" stop-color="#ffa8c4"/>
-        <stop offset="0.55" stop-color="#ff8fb3"/>
-        <stop offset="1" stop-color="#f2739c"/>
-      </linearGradient>
-    </defs>
-    <ellipse cx="4" cy="2" rx="17" ry="3" fill="rgba(58,49,77,0.16)"/>
-    <!-- legs -->
-    <path d="M0 0 L-1 -13 L2 -25" stroke="#f2a0bc" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M9 0 L10 -13 L7 -25" stroke="#e88aa0" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M-3 0 L3 0 M6 0 L12 0" stroke="#f2a65a" stroke-width="2" stroke-linecap="round"/>
-    <!-- body -->
-    <ellipse cx="4" cy="-38" rx="17" ry="12.5" fill="url(#fl-${uid})"/>
-    <!-- tail -->
-    <path d="M-12 -40 Q -22 -42 -26 -36 Q -18 -35 -12 -34 Z" fill="#f2739c"/>
-    <!-- wing -->
-    <path d="M-6 -42 Q 4 -50 15 -42 Q 6 -33 -6 -36 Z" fill="#ffc0d4"/>
-    <path d="M-4 -40 Q 3 -45 11 -41" stroke="#f2739c" stroke-width="1.2" fill="none" opacity="0.7"/>
-    <path d="M-3 -37 Q 4 -41 12 -38" stroke="#f2739c" stroke-width="1.2" fill="none" opacity="0.5"/>
-    <!-- neck -->
-    <path d="M15 -44 Q 31 -54 25 -68" stroke="url(#fl-${uid})" stroke-width="6.5" fill="none" stroke-linecap="round"/>
-    <path d="M15 -44 Q 31 -54 25 -68" stroke="#ffc0d4" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.6"/>
-    <!-- head -->
-    <circle cx="24" cy="-71" r="7.5" fill="#ffa8c4"/>
-    <path d="M29 -70 Q 40 -69 37 -61 Q 31 -63 28 -66 Z" fill="#f7d9e2"/>
-    <path d="M35 -63 Q 39 -63 37 -61 Q 34 -61 33 -62 Z" fill="#3a314d"/>
-    <circle cx="25.5" cy="-73.5" r="2" fill="#fff8ec"/>
-    <circle cx="26" cy="-73.5" r="1.1" fill="#3a314d"/>
-    <path d="M18 -76 Q 22 -80 26 -78" stroke="#ffc0d4" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M0 0 L0 -26 M8 0 L8 -26" stroke="#e88aa0" stroke-width="2.5"/>
+    <ellipse cx="4" cy="-38" rx="16" ry="12" fill="#ff8fb3"/>
+    <path d="M16 -44 Q 30 -58 24 -70" stroke="#ff8fb3" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <circle cx="24" cy="-72" r="7" fill="#ff8fb3"/>
+    <path d="M29 -71 Q 38 -70 36 -64 L 28 -67 Z" fill="#3a314d"/>
+    <circle cx="24" cy="-74" r="1.6" fill="#3a314d"/>
+    <path d="M-6 -40 Q -14 -34 -8 -30" stroke="#f2a0bc" stroke-width="4" fill="none"/>
+    ${flamingoCosmetics(cosmetics)}
   </g>`;
+}
+
+/** the winner's hat, ending up on the bird — scaled to her 7px head */
+function flamingoCosmetics(ids: string[]): string {
+  const has = (id: string): boolean => ids.includes(id);
+  let out = '';
+
+  if (has('dawnCrown')) {
+    out += `<g transform="translate(24,-79)">
+      <path d="M-8 3 L-8 -4 L-4 0 L0 -6 L4 0 L8 -4 L8 3 Z" fill="#f7c873"
+        stroke="#c99a3d" stroke-width="1.1" stroke-linejoin="round"/>
+      <circle cx="0" cy="0" r="1.4" fill="#ff8fb3"/>
+    </g>`;
+  } else if (has('tricorn')) {
+    out += `<g transform="translate(24,-79) rotate(-8)">
+      <path d="M-10 2 Q 0 -2 10 2 Q 10 4 0 4 Q -10 4 -10 2 Z" fill="#3a314d"/>
+      <path d="M-7 2 Q -5 -6 0 -7 Q 5 -6 7 2 Z" fill="#4a4064"/>
+      <circle cx="0" cy="-1" r="1.5" fill="#f7c873"/>
+    </g>`;
+  } else if (has('flowerWreath')) {
+    out += `<g transform="translate(24,-78)">
+      <path d="M-8 2 Q 0 -5 8 2" stroke="#5cb37f" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="-6" cy="0" r="1.8" fill="#ff8fb3"/><circle cx="-2" cy="-3" r="1.8" fill="#ffd9a0"/>
+      <circle cx="2" cy="-3.4" r="1.8" fill="#fff8ec"/><circle cx="6" cy="0" r="1.8" fill="#ff8fb3"/>
+    </g>`;
+  }
+
+  if (has('seaShades')) {
+    out += `<g transform="translate(24,-74)">
+      <rect x="-6" y="-2.2" width="5.4" height="4.4" rx="1.4" fill="#2f2840"/>
+      <rect x="0.6" y="-2.2" width="5.4" height="4.4" rx="1.4" fill="#2f2840"/>
+      <path d="M-0.6 -0.4 L0.6 -0.4" stroke="#2f2840" stroke-width="1.2"/>
+      <path d="M-6 -0.6 L-8.5 -1.6" stroke="#2f2840" stroke-width="1" stroke-linecap="round"/>
+      <path d="M-5 -1.4 l1.6 -0.6 M1.6 -1.4 l1.6 -0.6" stroke="#fff8ec" stroke-width="0.9" opacity="0.7"/>
+    </g>`;
+  }
+
+  return out;
 }
 
 // ------------------------------------------------------------ decorations

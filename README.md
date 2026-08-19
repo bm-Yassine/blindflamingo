@@ -32,7 +32,8 @@ Open the URL and:
 - **Meet a rival and choose**: challenge them (loser pays gold, or an item if they're broke — nobody moves) or offer a **pact**, where every item either of you uses works for both, neither can be caught in the other's traps, and gold changes hands freely. Only one of you can carry the bird home, though
 - **A tight gold economy**: harbours stock three shelves (everyday crates, one expensive thing behind the counter, and a curio stall of hats), and almost nothing is an impulse buy
 - Potions, a spyglass, a compass feather, bear traps, decoy flamingos, a barnacle shield, and **companions** — a penguin that fishes for you, a parrot that names your neighbours, a crab that halves your losses, a cat that eats traps
-- Whirlpools, a shadow realm, penguin colonies, old letters, and cosmetics that do nothing at all
+- Whirlpools, a shadow realm, penguin colonies and old letters
+- **An ending that remembers the voyage** — titles handed out for duels, islands walked, pacts kept and traps sprung, including one signature title per captain that only they can earn; and the hat you were wearing when you got home changes the final scene
 - Every island is drawn from its own seed, so no two villages, wastes or quiet isles look alike; sailing between them is an animated crossing, and the sky changes color with every landfall
 
 Full lore, characters, items and rules: **[GUIDE.md](GUIDE.md)** (also in-game under 📖 Almanac).
@@ -41,11 +42,12 @@ Full lore, characters, items and rules: **[GUIDE.md](GUIDE.md)** (also in-game u
 
 BlindFlamingo started as my C++ OOP class project at university (SFML version lives in my Polsl-Projects). The idea comes from wanting a game where the *players* do the mapping — inspired by MagicTheNoah's "I Made A Game, But The Players Are Blind" and my own DND one-shot, *Shattered Isles and the Flamingo of Dawn*, where these four characters were born.
 
-This is the rebuilt, actually-playable version: TypeScript + Vite, no framework, all art procedural SVG, all sound effects synthesized WebAudio. No servers, no accounts. The only asset is the music: "Moonlit Lullaby for the Lost" (CC0) from opengameart.org.
+This is the rebuilt, actually-playable version: TypeScript + Vite, no framework, all sound effects synthesized WebAudio. No servers, no accounts.
+
+**Art:** the islands, the captains, the flamingo and the companions are hand-written SVG, generated from each island's own seed. Item and interface glyphs come from Kenney's [Board Game Icons](https://kenney.nl/assets/board-game-icons) (CC0), inlined and recoloured to fit the palette. Music: "Moonlit Lullaby for the Lost" (CC0) from opengameart.org.
 
 ## Roadmap / ideas
 - custom islands file (the C++ version had one!)
 - more maps, more captains, more penguins
 - online rooms so remote friends don't need a shared screen
-- more interactions and events between players
 - sharing your hand-drawn map at the end of a game — gallery of everyone's wrong maps

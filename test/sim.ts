@@ -10,6 +10,7 @@ import { MAPS } from '../src/data/maps';
 import { CHARACTERS } from '../src/data/characters';
 import { characterById } from '../src/data/characters';
 import { ITEMS } from '../src/data/items';
+import { ACHIEVEMENTS, earnedBy } from '../src/data/achievements';
 
 let failures = 0;
 
@@ -257,6 +258,73 @@ for (const map of MAPS) {
     );
     check(wins > games * 0.9, `${map.id}/${players}p: too many unfinished games (${wins}/${games})`);
   }
+}
+
+// achievements must evaluate cleanly, and the set must actually be reachable
+{
+  const seen = new Map<string, number>();
+  const games = 400;
+  for (let g = 0; g < games; g++) {
+    const chars = [...CHARACTERS].sort(() => Math.random() - 0.5).slice(0, 3);
+    const game = Game.newGame(
+      g % 2 === 0 ? 'drift' : 'shattered',
+      chars.map((c, i) => ({ name: `P${i + 1}`, characterId: c.id })),
+    );
+    let turns = 0;
+    while (game.state.winner === null && turns < 600) {
+      turns++;
+      game.turnStart();
+      const p = game.player;
+      if (p.abilityCooldown === 0 && Math.random() < 0.5) {
+        if (characterById(p.characterId).ability.kind !== 'coin') game.useAbility();
+      }
+      if (p.items.length > 0 && Math.random() < 0.5) {
+        const id = p.items[rnd(p.items.length)];
+        game.useItem(id, Game.needsDirection(id) ? game.availableDirs()[0] : undefined);
+      }
+      const dirs = game.availableDirs();
+      if (dirs.length === 0) break;
+      playArrival(game, game.move(dirs[rnd(dirs.length)]));
+      if (game.state.winner !== null) break;
+      game.endTurn();
+    }
+    for (const p of game.state.players) {
+      for (const a of earnedBy(p, game.state)) {
+        check(
+          !a.characterId || a.characterId === p.characterId,
+          `${a.id} awarded to the wrong captain (${p.characterId})`,
+        );
+        seen.set(a.id, (seen.get(a.id) ?? 0) + 1);
+      }
+    }
+  }
+  // Deliberate stretch goals random play will not stumble into: they need a
+  // player who saves gold on purpose. Proven reachable by construction below.
+  const STRETCH = new Set(['fullCrew']);
+  const never = ACHIEVEMENTS.filter((a) => !seen.has(a.id) && !STRETCH.has(a.id)).map((a) => a.id);
+  console.log(
+    `achievements earned at least once: ${seen.size}/${ACHIEVEMENTS.length}` +
+      (never.length > 0 ? ` — never seen: ${never.join(', ')}` : ''),
+  );
+  check(never.length === 0, `unreachable achievements: ${never.join(', ')}`);
+}
+
+// the stretch goals have to be actually possible, not just theoretically
+{
+  const game = Game.newGame('drift', [{ name: 'Collector', characterId: 'kaelen' }]);
+  const p = game.player;
+  const buyable = Object.values(ITEMS).filter((i) => i.kind === 'companion' && i.price > 0);
+  p.gold = buyable.reduce((sum, i) => sum + i.price, 0);
+  const startingGold = p.gold;
+  for (const item of buyable) check(game.buy(item.id) !== null, `could not buy ${item.id}`);
+  check(p.gold === 0, 'companion prices did not add up');
+  check(
+    earnedBy(p, game.state).some((a) => a.id === 'fullCrew'),
+    `Full Crew unreachable: ${buyable.length} buyable companions, ${startingGold} gold`,
+  );
+  console.log(
+    `Full Crew reachable: ${buyable.length} companions for ${startingGold}g (+ the free penguin)`,
+  );
 }
 
 // directionToward sanity: feather from home on drift should point E (only exit)

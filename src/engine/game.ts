@@ -10,7 +10,7 @@ import type {
 } from './types';
 import { OPPOSITE, DIR_LABEL } from './types';
 import type { GameState, PlayerState } from './state';
-import { saveGame } from './state';
+import { emptyStats, saveGame } from './state';
 import { mapById } from '../data/maps';
 import { characterById } from '../data/characters';
 import {
@@ -246,7 +246,7 @@ export class Game {
       stormstepArmed: false,
       teleportNext: false,
       hasFlamingo: false,
-      duelsWon: 0,
+      stats: emptyStats(),
       wheelHits: mkWheelHits(),
     }));
 
@@ -318,6 +318,15 @@ export class Game {
     if (p.companions.includes('luckyCrab')) wanted = Math.floor(wanted / 2);
     const real = Math.max(0, Math.min(wanted, p.gold));
     p.gold -= real;
+    p.stats.goldLost += real;
+    return real;
+  }
+
+  /** …and every gain funnels through here, so the ending can total it up */
+  private giveGold(p: PlayerState, amount: number): number {
+    const real = Math.max(0, Math.floor(amount));
+    p.gold += real;
+    p.stats.goldEarned += real;
     return real;
   }
 
@@ -355,6 +364,12 @@ export class Game {
       const exit = this.exits(p.islandId, p.stormstepArmed).find((e) => e.dir === dir);
       if (!exit) throw new Error(`No exit ${dir} from ${p.islandId}`);
       destination = exit.to;
+      // sailing this way is only legal because the storm (or a green potion)
+      // is currently holding the current open
+      const againstTheTide =
+        p.stormstepArmed &&
+        !this.exits(p.islandId).some((e) => e.dir === dir && e.to === destination);
+      if (againstTheTide) p.stats.currentsBroken++;
     }
 
     p.stormstepArmed = false;
@@ -368,6 +383,7 @@ export class Game {
   private arriveAt(islandId: string): Arrival {
     const p = this.player;
     p.islandId = islandId;
+    if (!p.stats.islandsSeen.includes(islandId)) p.stats.islandsSeen.push(islandId);
     const island = this.island(islandId);
 
     const arrival: Arrival = {
@@ -406,7 +422,8 @@ export class Game {
       } else if (hazard.kind === 'trap') {
         delete this.state.hazards[islandId];
         const stolen = this.takeGold(p, 8);
-        owner.gold += stolen;
+        this.giveGold(owner, stolen);
+        owner.stats.hazardsSprung++;
         arrival.notes.push(
           `A trap snaps shut! ${owner.name}'s trap eats your island event and ${stolen} gold.`,
         );
@@ -416,6 +433,7 @@ export class Game {
       } else {
         delete this.state.hazards[islandId];
         const cost = this.takeGold(p, 5);
+        owner.stats.hazardsSprung++;
         arrival.decoy = true;
         arrival.notes.push(
           'Painted driftwood. A beak nailed on crooked. Somewhere, someone is laughing at you.',
@@ -431,6 +449,7 @@ export class Game {
     if (!this.state.flamingoSeized && islandId === this.state.flamingoAt) {
       this.state.flamingoSeized = true;
       p.hasFlamingo = true;
+      p.stats.flamingoGrabs++;
       arrival.flamingoSeized = true;
       arrival.notes.push(
         'The reeds part. A tall pink silhouette turns its head. THE FLAMINGO OF DAWN.',
@@ -546,7 +565,7 @@ export class Game {
           this.log(`${p.name} was adopted by a penguin.`);
         } else {
           const g = 3 + this.rng.int(4);
-          p.gold += g;
+          this.giveGold(p, g);
           arrival.notes.push(
             `The colony recognizes your penguin. A parade breaks out. They gift you ${g} gold, fish-scented.`,
           );
@@ -616,7 +635,7 @@ export class Game {
 
     if (wheel) {
       // the wheel got dizzy
-      this.player.gold += 3;
+      this.giveGold(this.player, 3);
       arrival.postNotes.push(
         'The wheel wobbles to a stop, dizzy. The villagers hand you 3 gold as an apology.',
       );
@@ -665,6 +684,7 @@ export class Game {
     const segment = wheel.segments[idx];
     hits[segment.id] = (hits[segment.id] ?? 0) + 1;
 
+    p.stats.spins++;
     const before = this.snapshot(p);
     const notes = this.applySegment(segment.id);
     const after = this.snapshot(p);
@@ -677,7 +697,7 @@ export class Game {
     const p = this.player;
     const notes: string[] = [];
     const gain = (n: number) => {
-      p.gold += n;
+      this.giveGold(p, n);
       notes.push(`+${n} gold.`);
     };
     const lose = (n: number) => {
@@ -765,6 +785,7 @@ export class Game {
     p.hasFlamingo = start.hasFlamingo;
 
     p.abilityCooldown = characterById(p.characterId).ability.cooldown;
+    p.stats.respins++;
     this.log(`${p.name} flips the Lucky Coin — fate renegotiated.`);
 
     const arrivalLike: Arrival = {
@@ -881,6 +902,7 @@ export class Game {
     // the cursed arm does not care what anybody threw
     if (p.gripArmed) {
       p.gripArmed = false;
+      p.stats.gripWins++;
       if (outcome !== 'win') {
         outcome = 'win';
         result.notes.push('Kaelen’s arm flares pink and simply rewrites the result.');
@@ -889,6 +911,7 @@ export class Game {
       }
     } else if (other?.gripArmed) {
       other.gripArmed = false;
+      other.stats.gripWins++;
       if (outcome !== 'lose') {
         outcome = 'lose';
         result.notes.push(`${other.name}’s cursed arm flares pink and rewrites the result.`);
@@ -898,9 +921,11 @@ export class Game {
 
     if (setup.kind === 'war') {
       if (outcome === 'win') {
-        p.gold += setup.stakes;
+        this.giveGold(p, setup.stakes);
+        p.stats.duelsWon++;
         result.notes.push(`The warheads grumble and pay up. +${setup.stakes} gold.`);
       } else if (outcome === 'lose') {
+        p.stats.duelsLost++;
         const real = this.takeGold(p, setup.stakes);
         result.notes.push(`The warheads cheer and shake you down. −${real} gold.`);
       } else {
@@ -915,10 +940,11 @@ export class Game {
       const loser = outcome === 'win' ? other : outcome === 'lose' ? p : null;
 
       if (winner && loser) {
-        winner.duelsWon++;
+        winner.stats.duelsWon++;
+        loser.stats.duelsLost++;
         if (loser.gold > 0) {
           const moved = this.takeGold(loser, setup.stakes);
-          winner.gold += moved;
+          this.giveGold(winner, moved);
           result.notes.push(
             winner.id === p.id
               ? `You win the scuffle. +${moved} gold from ${other.name}.`
@@ -949,13 +975,14 @@ export class Game {
 
       if (winner && loser) {
         const moved = this.takeGold(loser, setup.stakes);
-        winner.gold += moved;
+        this.giveGold(winner, moved);
         result.notes.push(
           winner.id === p.id
             ? `You win! +${moved} gold from ${other.name}.`
             : `You lose. −${moved} gold to ${other.name}.`,
         );
-        winner.duelsWon++;
+        winner.stats.duelsWon++;
+        loser.stats.duelsLost++;
 
         const shieldIdx = loser.items.indexOf('barnacleShield');
         if (shieldIdx !== -1) {
@@ -968,6 +995,8 @@ export class Game {
           if (loser.hasFlamingo) {
             loser.hasFlamingo = false;
             winner.hasFlamingo = true;
+            winner.stats.flamingoGrabs++;
+            loser.stats.flamingoLosses++;
             result.flamingoMoved = true;
             result.notes.push(
               winner.id === p.id
@@ -1035,6 +1064,8 @@ export class Game {
 
     p.allies.push(otherId);
     other.allies.push(p.id);
+    p.stats.pactsMade++;
+    other.stats.pactsMade++;
     this.log(`${p.name} and ${other.name} made a pact.`);
     this.persist();
     return [
@@ -1073,7 +1104,8 @@ export class Game {
     const real = Math.max(0, Math.min(Math.floor(amount), p.gold));
     if (real === 0) return ['You turn out your pockets. Moths.'];
     p.gold -= real;
-    other.gold += real;
+    p.stats.goldGiven += real;
+    this.giveGold(other, real);
     this.log(`${p.name} gave ${real} gold to ${other.name}.`);
     this.persist();
     return [`You hand ${real} gold to ${other.name}. They pretend not to count it.`];
@@ -1203,6 +1235,7 @@ export class Game {
     if (item.kind === 'cosmetic' && p.cosmetics.includes(itemId)) return null;
 
     p.gold -= item.price;
+    p.stats.itemsBought++;
     if (item.kind === 'companion') {
       p.companions.push(itemId);
       this.log(`${p.name} took on a ${item.name}.`);
@@ -1317,7 +1350,7 @@ export class Game {
       case 'letter': {
         notes.push(this.rng.pick(LETTERS));
         const tucked = 1 + this.rng.int(3);
-        p.gold += tucked;
+        this.giveGold(p, tucked);
         notes.push(`${tucked} gold was tucked between the pages. History pays, badly.`);
         break;
       }
@@ -1325,16 +1358,16 @@ export class Game {
         const roll = this.rng.next();
         if (roll < 0.35) {
           const g = 4 + this.rng.int(5);
-          p.gold += g;
+          this.giveGold(p, g);
           notes.push(`A penguin waddles up and gifts you a shiny pile: +${g} gold.`);
         } else if (roll < 0.65) {
           const g = 1 + this.rng.int(3);
-          p.gold += g;
+          this.giveGold(p, g);
           notes.push(`A penguin appears, drops ${g} gold, and leaves without comment.`);
         } else if (roll < 0.9) {
           if (p.companions.includes('penguin')) {
             const g = 2 + this.rng.int(4);
-            p.gold += g;
+            this.giveGold(p, g);
             notes.push(`A penguin arrives, sees your penguin, salutes, and leaves ${g} gold as tribute.`);
           } else {
             p.companions.push('penguin');
@@ -1359,6 +1392,8 @@ export class Game {
     }
 
     p.items.splice(idx, 1);
+    p.stats.itemsUsed++;
+    p.stats.islandsRevealed += reveals.length;
     this.log(`${p.name} used a ${itemById(itemId).name}.`);
     this.persist();
     return { notes, reveals, shared };
@@ -1429,13 +1464,13 @@ export class Game {
       }
       case 'letter': {
         const share = 1 + this.rng.int(2);
-        ally.gold += share;
+        this.giveGold(ally, share);
         notes.push(`You read it out to ${ally.name} over the water. They find ${share} gold in it too.`);
         break;
       }
       case 'penguinWhistle': {
         const share = 1 + this.rng.int(3);
-        ally.gold += share;
+        this.giveGold(ally, share);
         notes.push(`A second penguin hears the whistle and leaves ${share} gold on ${ally.name}'s deck.`);
         break;
       }
@@ -1473,6 +1508,8 @@ export class Game {
     }
 
     p.abilityCooldown = character.ability.cooldown;
+    p.stats.abilityUses++;
+    p.stats.islandsRevealed += reveals.length;
     this.log(`${p.name} used ${character.ability.name}.`);
     this.persist();
     return { notes, reveals };
@@ -1489,7 +1526,7 @@ export class Game {
     const p = this.player;
 
     if (p.companions.includes('penguin')) {
-      p.gold += 1;
+      this.giveGold(p, 1);
       out.gold += 1;
       out.notes.push('Your penguin drops a fish on the deck and looks proud. +1 gold.');
     }

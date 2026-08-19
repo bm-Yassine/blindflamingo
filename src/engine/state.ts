@@ -5,6 +5,62 @@ import { mapById } from '../data/maps';
 // Everything the game needs to remember, in one serializable object.
 // Saved to localStorage after every action so a game can be resumed.
 
+/**
+ * Everything worth bragging about afterwards. Counted as it happens so the
+ * ending can hand out titles without re-deriving the whole voyage.
+ */
+export interface PlayerStats {
+  duelsWon: number;
+  duelsLost: number;
+  /** duels the cursed arm decided */
+  gripWins: number;
+  /** islands seen through potions, spyglasses and whispering leaves */
+  islandsRevealed: number;
+  /** one-way currents sailed the wrong way on purpose */
+  currentsBroken: number;
+  /** wheels re-spun with the Lucky Coin */
+  respins: number;
+  abilityUses: number;
+  itemsUsed: number;
+  itemsBought: number;
+  goldEarned: number;
+  goldLost: number;
+  goldGiven: number;
+  spins: number;
+  pactsMade: number;
+  /** your traps and decoys that actually caught somebody */
+  hazardsSprung: number;
+  /** times the Flamingo came to you (found or taken) */
+  flamingoGrabs: number;
+  /** times it walked off with somebody else */
+  flamingoLosses: number;
+  /** every distinct island this captain has stood on */
+  islandsSeen: string[];
+}
+
+export function emptyStats(): PlayerStats {
+  return {
+    duelsWon: 0,
+    duelsLost: 0,
+    gripWins: 0,
+    islandsRevealed: 0,
+    currentsBroken: 0,
+    respins: 0,
+    abilityUses: 0,
+    itemsUsed: 0,
+    itemsBought: 0,
+    goldEarned: 0,
+    goldLost: 0,
+    goldGiven: 0,
+    spins: 0,
+    pactsMade: 0,
+    hazardsSprung: 0,
+    flamingoGrabs: 0,
+    flamingoLosses: 0,
+    islandsSeen: [],
+  };
+}
+
 export interface PlayerState {
   id: number;
   name: string;
@@ -30,8 +86,8 @@ export interface PlayerState {
   /** the whirlpool grabbed the boat: next sail goes somewhere random */
   teleportNext: boolean;
   hasFlamingo: boolean;
-  /** duels won against other captains — bragging rights on the end screen */
-  duelsWon: number;
+  /** everything worth bragging about on the end screen */
+  stats: PlayerStats;
   /** per-wheel, per-segment landed counts (diminishing weights) */
   wheelHits: Record<WheelId, Record<string, number>>;
 }
@@ -74,8 +130,8 @@ export interface GameState {
 }
 
 // bumped whenever the shape changes — old saves are dropped rather than migrated
-const SAVE_KEY = 'blindflamingo-save-v3';
-const LEGACY_KEYS = ['blindflamingo-save', 'blindflamingo-save-v2'];
+const SAVE_KEY = 'blindflamingo-save-v4';
+const LEGACY_KEYS = ['blindflamingo-save', 'blindflamingo-save-v2', 'blindflamingo-save-v3'];
 
 export function saveGame(state: GameState): void {
   try {
@@ -98,6 +154,7 @@ export function loadGame(): GameState | null {
       if (!CHARACTERS.some((c) => c.id === p.characterId)) return null;
       if (!Array.isArray(p.companions) || !Array.isArray(p.cosmetics)) return null;
       if (!Array.isArray(p.allies)) return null;
+      if (!p.stats || !Array.isArray(p.stats.islandsSeen)) return null;
     }
     if (!state.hazards) return null;
     return state;

@@ -120,6 +120,19 @@ Everyone starts with 12. A generous village pays about 10, the wastes take about
 
 - 🌺 **Flower Wreath** (15g), 🕶️ **Sea Shades** (18g), 🪖 **Captain's Tricorn** (22g), 👑 **Crown of Dawn** (48g).
 
+## The ending
+
+Bringing the bird home isn't only a win screen. Every captain is quietly keeping score the whole voyage — duels won and lost, islands walked, pacts kept, traps sprung, gold given away — and the dawn hands out **titles** for it. Everyone gets read out, not just the winner.
+
+Each captain also has one **signature title** only they can earn, for doing the thing they were built to do:
+
+- **The Arm Remembers** *(Kaelen)* — let the curse decide three duels.
+- **Every Leaf Listened** *(Lysandra)* — have the isles whispered to you twelve times over.
+- **Against the Tide** *(Dravos)* — sail three one-way currents the wrong way.
+- **Renegotiated** *(Myrrha)* — talk fate out of three decisions.
+
+And whatever you were **wearing** when you got home changes the ending itself. The Flamingo tries your tricorn on. The Crown of Dawn lights up the whole archipelago. The Flower Wreath brings petals down over the nest. The Sea Shades stay on for the entire ceremony and nobody dares mention it. That is what the curio stall was always for.
+
 ## The wheels
 
 The **Wheel of Fortune** spins in villages, the **Wheel of Misfortune** in the wastes, and the **Shadow Wheel** in the dark. Wheels can pay you, rob you, gift you items, drag you to war islands, throw you back home, or hand you to another wheel entirely.
@@ -128,4 +141,4 @@ Small mercy, inherited from the original C++ version: every time a segment lands
 
 ---
 
-*Music: "Moonlit Lullaby for the Lost" (CC0, opengameart.org). Everything else — islands, portraits, sounds — is drawn and synthesized by the game itself.*
+*Islands, captains, the flamingo and the companions are drawn by the game itself; item and interface icons are from Kenney's [Board Game Icons](https://kenney.nl/assets/board-game-icons) (CC0). Music: "Moonlit Lullaby for the Lost" (CC0, opengameart.org). Sounds are synthesized in the browser.*

@@ -1,5 +1,6 @@
 import { el, $, esc } from './dom';
 import { portraitSVG } from './art';
+import { itemIcon } from './icons';
 import { CHARACTERS } from '../data/characters';
 import { ITEMS } from '../data/items';
 import { MAPS } from '../data/maps';
@@ -7,6 +8,7 @@ import { WHEELS } from '../data/wheels';
 import { DUEL_GAMES } from '../engine/types';
 import type { ItemKind } from '../engine/types';
 import { BRAWL_STAKES, WAR_STAKES } from '../engine/game';
+import { ACHIEVEMENTS } from '../data/achievements';
 import { WHITEBOARD_NAME } from './menu';
 
 const ITEM_GROUPS: [string, ItemKind[], string][] = [
@@ -174,7 +176,7 @@ export function guideScreen(onBack: () => void): HTMLElement {
                   .filter((i) => kinds.includes(i.kind))
                   .map(
                     (i) =>
-                      `<li>${i.emoji} <b>${esc(i.name)}</b> — ${esc(i.description)} ${
+                      `<li><span class="li-icon">${itemIcon(i.id, 22)}</span> <b>${esc(i.name)}</b> — ${esc(i.description)} ${
                         i.price > 0
                           ? `<small>(${i.price}g)</small>`
                           : '<small>(found, never sold)</small>'
@@ -187,6 +189,26 @@ export function guideScreen(onBack: () => void): HTMLElement {
         </section>
 
         <section class="guide-card">
+          <h3>The ending</h3>
+          <p>Bringing the bird home isn't only a win screen. Every captain is quietly keeping score
+          the whole voyage — duels, islands walked, pacts kept, traps sprung, gold given away — and
+          the dawn hands out <b>titles</b> for it. Everyone gets read out, not just the winner.</p>
+          <p>Each captain also has one <b>signature title</b> only they can earn, for doing the thing
+          they were built to do:</p>
+          <ul>
+            ${ACHIEVEMENTS.filter((a) => a.characterId)
+              .map((a) => {
+                const who = CHARACTERS.find((c) => c.id === a.characterId);
+                return `<li><b>${esc(a.name)}</b> <small>(${esc(who?.name ?? '')})</small> — ${esc(a.description)}</li>`;
+              })
+              .join('')}
+          </ul>
+          <p>And whatever you were <b>wearing</b> when you got home changes the ending itself — the
+          Flamingo tries your hat on, the crown lights up the whole archipelago, the wreath brings
+          petals down over the nest. That is what the curio stall was always for.</p>
+        </section>
+
+        <section class="guide-card">
           <h3>The wheels</h3>
           <p>${esc(WHEELS.good.name)} spins in villages, ${esc(WHEELS.bad.name)} in the wastes, and the
           ${esc(WHEELS.shadow.name)} in the dark. Wheels can pay you, rob you, gift you items, drag you
@@ -195,7 +217,7 @@ export function guideScreen(onBack: () => void): HTMLElement {
           on you again. Fate doesn't stutter here.</p>
         </section>
 
-        <p class="center soft">Music: “Moonlit Lullaby for the Lost” (CC0, opengameart.org). Everything else: drawn and synthesized by the game itself.</p>
+        <p class="center soft">Islands, captains and companions: drawn by the game itself. Item icons: Kenney’s “Board Game Icons” (CC0, kenney.nl). Music: “Moonlit Lullaby for the Lost” (CC0, opengameart.org). Sounds: synthesized in your browser.</p>
       </div>
     </div>
   `);
