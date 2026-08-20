@@ -20,6 +20,7 @@ export const MAPS: MapDef[] = [
       'Something hides in a pocket of the map',
     ],
     flamingoCandidates: ['s2', 's3', 's4'],
+    secretIsland: 's1',
     start: 'home',
     islands: [
       { id: 'home', type: 'home', name: 'Home Island', blurb: 'Warm sand, your own hammock, and an empty nest waiting for a certain bird.', seed: 11 },
@@ -61,11 +62,13 @@ export const MAPS: MapDef[] = [
     tricks: [
       'Big. Genuinely confusing. Bring a pencil',
       'One-way currents everywhere',
-      'You wake up somewhere random',
-      'A shadow realm, two arenas, five harbours',
+      'Everyone casts off together from the Old Home',
+      'A shadow realm, four arenas, five harbours',
     ],
-    flamingoCandidates: ['i2', 'i12', 'i15', 'i19'],
-    randomSpawn: true,
+    // i2 is deliberately NOT a candidate: it has a single hidden one-way in and
+    // one out, which on a map you cannot see is a needle, not a challenge.
+    flamingoCandidates: ['i10', 'i12', 'i15', 'i16'],
+    secretIsland: 'i14',
     start: 'i1',
     islands: [
       { id: 'i1', type: 'home', name: 'The Old Home', blurb: 'Go get the best out of your journey!', seed: 31 },

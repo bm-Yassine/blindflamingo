@@ -2,10 +2,13 @@ import { el, $, $$, esc } from './dom';
 import { portraitSVG } from './art';
 import { CHARACTERS } from '../data/characters';
 import { MAPS } from '../data/maps';
+import { END_MODES } from '../engine/types';
+import type { EndMode } from '../engine/types';
 import { sfx } from './sound';
 
 export interface SetupResult {
   mapId: string;
+  endMode: EndMode;
   players: { name: string; characterId: string }[];
 }
 
@@ -15,6 +18,7 @@ export function setupScreen(onStart: (r: SetupResult) => void, onBack: () => voi
   let step = 0; // 0 player count, 1 map, 2 captains
   let playerCount = 2;
   let mapId = MAPS[0].id;
+  let endMode: EndMode = 'home';
   let picks: string[] = []; // characterId per player, in picking order
 
   const root = el(`<div class="screen setup-screen"><div class="setup-inner"></div></div>`);
@@ -81,9 +85,26 @@ export function setupScreen(onStart: (r: SetupResult) => void, onBack: () => voi
           </button>`,
         ).join('')}
       </div>
+      <h3 class="center end-mode-title">…and how it ends</h3>
+      <div class="end-modes">
+        ${END_MODES.map(
+          (m) => `
+          <button class="end-mode ${m.id === endMode ? 'sel' : ''}" data-mode="${m.id}">
+            <b>${esc(m.name)}</b> <small>${esc(m.blurb)}</small>
+            <p>${esc(m.detail)}</p>
+          </button>`,
+        ).join('')}
+      </div>
       <button class="btn big" data-act="next">Choose your Captains ›</button>
     `;
 
+    $$(inner, '[data-mode]').forEach((b) =>
+      b.addEventListener('click', () => {
+        endMode = b.dataset.mode as EndMode;
+        sfx.tick();
+        renderMaps();
+      }),
+    );
     $$(inner, '[data-map]').forEach((b) =>
       b.addEventListener('click', () => {
         mapId = b.dataset.map!;
@@ -146,6 +167,7 @@ export function setupScreen(onStart: (r: SetupResult) => void, onBack: () => voi
       start.addEventListener('click', () => {
         onStart({
           mapId,
+          endMode,
           players: picks.map((characterId) => {
             const c = CHARACTERS.find((c) => c.id === characterId)!;
             return { name: c.name, characterId };

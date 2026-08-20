@@ -14,7 +14,7 @@ import { WHITEBOARD_NAME } from './menu';
 const ITEM_GROUPS: [string, ItemKind[], string][] = [
   ['🎒 Carried', ['consumable', 'lore'], 'used once, from your bag'],
   ['🪤 Left behind', ['placeable'], 'dropped on an island for whoever comes next'],
-  ['🐧 Companions', ['companion'], 'permanent — they live on your boat and work every turn'],
+  ['🐧 Companions', ['companion'], 'never sold — every map hides one in an island’s artwork'],
   ['🎩 Curios', ['cosmetic'], 'permanent, useless, worth every coin'],
 ];
 
@@ -30,7 +30,7 @@ const MAP_STORIES: Record<string, string> = {
 
 const ISLAND_TYPES: [string, string, string][] = [
   ['🏠 Home', 'home', 'Where the voyage starts and where the Flamingo must be brought. Bring the bird here and the game — and the age of shadows — ends.'],
-  ['🌴 Quiet isles', 'simple', 'Nothing here but flavor, ferns, and the occasional lie. The Flamingo hides on one of them.'],
+  ['🌴 Quiet isles', 'simple', 'No event, but never nothing: the quiet isles whisper. Gulls face a heading, reeds lean without wind, the air smells of dawn when you are close. The Flamingo stands on one of them, and one island on every map is hiding an animal in its scenery — look closely and click it.'],
   ['🎡 Villages', 'village', 'The villagers welcome you with their fortune wheel. Usually generous. Usually.'],
   ['🏜️ Wastes', 'desert', 'Harsh places with a crueler wheel. The heat has been known to shake items out of bags.'],
   ['⚓ Harbours', 'harbour', 'Fishermen sell potions, traps, feathers and whistles for gold. Prices non-negotiable, fish smell free.'],
@@ -80,7 +80,8 @@ export function guideScreen(onBack: () => void): HTMLElement {
         <section class="guide-card">
           <h3>How to win</h3>
           <ul>
-            <li>Somewhere out there is the Flamingo, disguised as a quiet island. Find it and it follows you.</li>
+            <li>Somewhere out there is the Flamingo, standing on one quiet island. When you land there
+              you will <b>see it in the water</b> — <b>click it</b> to take it. It will not come to you.</li>
             <li>The moment it is found, <b>every other captain's compass burns pink</b> along the shortest
               heading to whoever is holding it. You cannot hide. You can only be faster.</li>
             <li>Carry it to the <b>home island</b> to win.</li>
@@ -159,6 +160,9 @@ export function guideScreen(onBack: () => void): HTMLElement {
           <ul class="guide-isles">
             ${ISLAND_TYPES.map(([title, , text]) => `<li><b>${title}</b> — ${esc(text)}</li>`).join('')}
           </ul>
+          <p>Two things are worth clicking rather than reading: the <b>Flamingo</b> itself, standing in
+          the shallows of its island, and the <b>animal hidden in one island's artwork</b> on every map.
+          Companions are never sold — they are found by whoever actually looks at the picture.</p>
           <p class="soft">Sensing an island's direction tells you its vibe — "it sounds lively",
           "you hear drums" — but the isles are allowed to lie about being quiet.</p>
         </section>
@@ -217,7 +221,7 @@ export function guideScreen(onBack: () => void): HTMLElement {
           on you again. Fate doesn't stutter here.</p>
         </section>
 
-        <p class="center soft">Islands, captains and companions: drawn by the game itself. Item icons: Kenney’s “Board Game Icons” (CC0, kenney.nl). Music: “Moonlit Lullaby for the Lost” (CC0, opengameart.org). Sounds: synthesized in your browser.</p>
+        <p class="center soft">Islands, captains and companions: drawn by the game itself. Item icons: Kenney’s “Board Game Icons” (CC0, kenney.nl). Sound: there is no soundtrack file — the shoreline is synthesized live in your browser, wave by wave, and never repeats.</p>
       </div>
     </div>
   `);

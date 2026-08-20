@@ -132,7 +132,14 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
 
   async function showIsland(islandId: string, dir: Dir | null): Promise<void> {
     const island = game.island(islandId);
-    const fresh = el(`<div class="island-layer">${islandSVG(island, false)}</div>`);
+    // the bird and the hidden animal are only drawn where they actually are,
+    // and only while nobody has claimed them
+    const flamingo = islandId === game.state.flamingoAt && !game.state.flamingoSeized;
+    const pet =
+      game.state.secretPet.islandId === islandId && game.state.secretPet.foundBy === null
+        ? game.state.secretPet.companionId
+        : null;
+    const fresh = el(`<div class="island-layer">${islandSVG(island, { flamingo, pet })}</div>`);
     const old = layers.querySelector('.island-layer') as HTMLElement | null;
 
     shownIslandId = islandId;
@@ -140,6 +147,7 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     if (!old) {
       layers.appendChild(fresh);
       updateIslandName();
+      wireIslandPickups();
       return;
     }
 
@@ -165,6 +173,7 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
 
     await sleep(780);
     old.remove();
+    wireIslandPickups();
   }
 
   function updateIslandName(): void {
@@ -283,12 +292,17 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
         })
       : '';
 
+    const inTheDark = shownIslandId === p.islandId && game.island(p.islandId).type === 'shadow';
     $(root, '.turn-actions').innerHTML = `
       ${
         s.phase === 'after' && !busy
           ? `${myrrhanRespinBtn()}<button class="btn big glow" data-act="end">End Turn</button>`
-          : s.phase === 'review'
-            ? '<p class="soft center">pick a direction to sail ⛵</p>'
+          : s.phase === 'review' && !busy
+            ? `<p class="soft center">pick a direction to sail ⛵</p>${
+                inTheDark
+                  ? `<button class="btn small dark-spin" data-act="shadow-spin">🌑 Stay, and let the dark deal again</button>`
+                  : ''
+              }`
             : ''
       }`;
 
@@ -308,6 +322,21 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     return `<button class="btn small coin" data-act="respin">🪙 Flip the Lucky Coin (re-spin)</button>`;
   }
 
+  function wireIslandPickups(): void {
+    $$(root, '[data-pickup]').forEach((g) => {
+      const kind = g.dataset.pickup;
+      const go = (): void => {
+        if (kind === 'flamingo') void handleTakeFlamingo();
+        else void handleAdoptPet();
+      };
+      g.addEventListener('click', go);
+      g.addEventListener('keydown', (ev) => {
+        const k = (ev as KeyboardEvent).key;
+        if (k === 'Enter' || k === ' ') { ev.preventDefault(); go(); }
+      });
+    });
+  }
+
   function wire(): void {
     $$(root, '.compass-dir:not(.off)').forEach((b) =>
       b.addEventListener('click', () => void handleMove(b.dataset.dir as Dir)),
@@ -321,6 +350,9 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     if (end) end.addEventListener('click', () => void handleEndTurn());
     const respin = root.querySelector('[data-act="respin"]');
     if (respin) respin.addEventListener('click', () => void handleRespin());
+    const dark = root.querySelector('[data-act="shadow-spin"]');
+    if (dark) dark.addEventListener('click', () => void handleShadowSpin());
+    wireIslandPickups();
   }
 
   // ------------------------------------------------------------ event feed
@@ -387,6 +419,10 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     tickLoop();
 
     await sleep(duration + 180);
+    // dim everything except the slice that actually landed
+    card.querySelectorAll('.wheel-slice, .wheel-label').forEach((n) => {
+      n.classList.add((n as SVGElement).dataset.seg === record.segmentId ? 'landed' : 'dimmed');
+    });
     $(card, '.wheel-result').textContent = record.label;
     const isGood = /\+|gift|dawn|pity/i.test(record.label);
     (isGood ? sfx.good : sfx.bad)();
@@ -766,13 +802,17 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
 
   // ------------------------------------------------------------ celebrations
 
-  async function celebrateFlamingo(headline: string): Promise<void> {
+  async function celebrateFlamingo(headline: string, endsIt = false): Promise<void> {
     sfx.flamingo();
     const card = showOverlay(`
       <div class="flamingo-party">
         <svg viewBox="0 0 200 170" class="party-flamingo">${flamingoFigure(88, 162, 1.55)}</svg>
         <h2>${esc(headline)}</h2>
-        <p>Carry it home. Watch your back — every other compass is pointing at you now.</p>
+        <p>${
+          endsIt
+            ? 'That was the whole race. The dawn belongs to you.'
+            : 'Carry it home. Watch your back — every other compass is pointing at you now.'
+        }</p>
         <button class="btn glow" data-act="ok">🦩</button>
       </div>
     `);
@@ -837,12 +877,6 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
 
     for (const note of arrival.notes) await feed(note);
 
-    if (arrival.flamingoSeized) {
-      syncView();
-      await celebrateFlamingo(`${game.player.name} found the Flamingo of Dawn!`);
-      update();
-      return;
-    }
     if (arrival.won) {
       syncView();
       return finishGame();
@@ -953,6 +987,72 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
       if (redo.duel) await playDuel(redo.duel);
       if (game.state.winner !== null) return finishGame();
     }
+    busy = false;
+    update();
+  }
+
+  /** the bird is right there and somebody finally reached out */
+  async function handleTakeFlamingo(): Promise<void> {
+    if (busy || !game.flamingoIsHere()) return;
+    busy = true;
+    update();
+
+    const { notes, won } = game.takeFlamingo();
+    syncView();
+    // redraw without the bird standing on the shore any more
+    await showIsland(game.player.islandId, null);
+    update();
+
+    await celebrateFlamingo(
+      won
+        ? `${game.player.name} reaches the Flamingo first!`
+        : `${game.player.name} has the Flamingo of Dawn!`,
+      won,
+    );
+    for (const note of notes) await feed(note, 'note');
+
+    if (won) return finishGame();
+    busy = false;
+    update();
+  }
+
+  /** something was hiding in the scenery and somebody looked properly */
+  async function handleAdoptPet(): Promise<void> {
+    if (busy || !game.hiddenPetHere()) return;
+    busy = true;
+    update();
+
+    const id = game.hiddenPetHere()!;
+    const notes = game.adoptHiddenPet();
+    sfx.honk();
+    syncView();
+    await showIsland(game.player.islandId, null);
+    update();
+
+    const card = showOverlay(`
+      <div class="pet-found">
+        <div class="pet-art">${itemIcon(id, 120)}</div>
+        <h2>You found something</h2>
+        <p><b>${esc(itemById(id).name)}</b></p>
+        <p class="soft">${esc(itemById(id).description.replace(/^Companion\. /, ''))}</p>
+        <button class="btn glow" data-act="ok">Welcome aboard</button>
+      </div>
+    `);
+    await waitForClick(card, '[data-act="ok"]');
+    hideOverlay();
+
+    for (const note of notes) await feed(note, 'note');
+    busy = false;
+    update();
+  }
+
+  /** stay in the dark and spin again instead of sailing */
+  async function handleShadowSpin(): Promise<void> {
+    if (busy || game.state.phase !== 'review') return;
+    busy = true;
+    clearFeed();
+    update();
+    await playArrival(game.shadowSpin());
     busy = false;
     update();
   }

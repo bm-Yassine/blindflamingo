@@ -2,7 +2,7 @@
 
 A chill turn-based island crawler for 1–4 players on one screen — couch game, or over a call with someone sharing the window.
 
-Somewhere in the Shattered Isles hides the **Flamingo of Dawn**. Find it, seize it, and carry it home. There is just one problem: **you cannot see the map.** Ever. Every captain opens a whiteboard on their phone (the menu shows a QR to tldraw.com) and draws their own map as they sail — wrong turns, one-way currents, penguin sightings and all.
+Somewhere in the Shattered Isles stands the **Flamingo of Dawn**. Find it, seize it, and carry it home. There is just one problem: **you cannot see the map.** Ever. Every captain opens a whiteboard on their phone (the menu shows a QR to tldraw.com) and draws their own map as they sail — wrong turns, one-way currents, penguin sightings and all.
 
 Once someone grabs the Flamingo, **every other compass in the archipelago burns pink** and points the shortest way to them. Catch them and duel — rock–paper–scissors, a guess at the tide, or a dive for the reef, chosen in secret by both captains. The winner keeps the bird; the loser gets shoved onto a neighbouring island. The journey is shared. The ending is claimed alone.
 
@@ -33,6 +33,9 @@ Open the URL and:
 - **A tight gold economy**: harbours stock three shelves (everyday crates, one expensive thing behind the counter, and a curio stall of hats), and almost nothing is an impulse buy
 - Potions, a spyglass, a compass feather, bear traps, decoy flamingos, a barnacle shield, and **companions** — a penguin that fishes for you, a parrot that names your neighbours, a crab that halves your losses, a cat that eats traps
 - Whirlpools, a shadow realm, penguin colonies and old letters
+- **The bird is visible where it stands** — land on its island and you see it in the shallows; click it to take it. Quiet islands whisper hints toward it, and a Dawn Compass lights your compass for a turn
+- **Companions are found, not bought** — one island on every map hides an animal in its artwork; spot it, click it, keep it
+- **Two ways to end a voyage**, chosen at setup: carry the bird home, or win the moment you touch it
 - **An ending that remembers the voyage** — titles handed out for duels, islands walked, pacts kept and traps sprung, including one signature title per captain that only they can earn; and the hat you were wearing when you got home changes the final scene
 - Every island is drawn from its own seed, so no two villages, wastes or quiet isles look alike; sailing between them is an animated crossing, and the sky changes color with every landfall
 
@@ -42,9 +45,9 @@ Full lore, characters, items and rules: **[GUIDE.md](GUIDE.md)** (also in-game u
 
 BlindFlamingo started as my C++ OOP class project at university (SFML version lives in my Polsl-Projects). The idea comes from wanting a game where the *players* do the mapping — inspired by MagicTheNoah's "I Made A Game, But The Players Are Blind" and my own DND one-shot, *Shattered Isles and the Flamingo of Dawn*, where these four characters were born.
 
-This is the rebuilt, actually-playable version: TypeScript + Vite, no framework, all sound effects synthesized WebAudio. No servers, no accounts.
+This is the rebuilt, actually-playable version: TypeScript + Vite, no framework, every sound synthesized in WebAudio. No servers, no accounts. The whole installable app is under 250 KB.
 
-**Art:** the islands, the captains, the flamingo and the companions are hand-written SVG, generated from each island's own seed. Item and interface glyphs come from Kenney's [Board Game Icons](https://kenney.nl/assets/board-game-icons) (CC0), inlined and recoloured to fit the palette. Music: "Moonlit Lullaby for the Lost" (CC0) from opengameart.org.
+**Art:** the islands, the captains, the flamingo and the companions are hand-written SVG, generated from each island's own seed. Item and interface glyphs come from Kenney's [Board Game Icons](https://kenney.nl/assets/board-game-icons) (CC0), inlined and recoloured to fit the palette. **Sound:** there is no audio file at all. The soundtrack is a synthesized shoreline — layered wave washes, wind, the occasional gull and a sparse pentatonic marimba that wanders in and out — generated live in the browser, so it never loops and costs nothing to download.
 
 ## Roadmap / ideas
 - custom islands file (the C++ version had one!)

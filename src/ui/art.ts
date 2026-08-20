@@ -1,6 +1,7 @@
 import type { CharacterDef, Dir, IslandDef, IslandType, WheelDef } from '../engine/types';
 import { ALL_DIRS } from '../engine/types';
 import { ITEMS } from '../data/items';
+import { creatureArt } from './icons';
 import { Rng } from '../engine/rng';
 
 // All art is generated SVG — wobbly, pastel, hand-drawn-ish on purpose.
@@ -74,6 +75,66 @@ const PALETTES: Record<IslandType, Partial<Palette>> = {
 
 function paletteFor(type: IslandType): Palette {
   return { ...BASE, ...PALETTES[type] };
+}
+
+// ------------------------------------------------------------ per-island tint
+
+function hexToHsl(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h: number;
+  if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+  else if (max === g) h = ((b - r) / d + 2) / 6;
+  else h = ((r - g) / d + 4) / 6;
+  return [h * 360, s, l];
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  h = ((h % 360) + 360) % 360;
+  s = Math.min(1, Math.max(0, s));
+  l = Math.min(1, Math.max(0, l));
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const seg = Math.floor(h / 60) % 6;
+  const rgb = [
+    [c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x],
+  ][seg];
+  const to = (v: number) => Math.round((v + m) * 255).toString(16).padStart(2, '0');
+  return `#${to(rgb[0])}${to(rgb[1])}${to(rgb[2])}`;
+}
+
+/** nudge a colour's hue and lightness, keeping it inside the pastel family */
+function shift(hex: string, dh: number, dl: number, ds = 0): string {
+  const [h, s, l] = hexToHsl(hex);
+  return hslToHex(h + dh, s + ds, l + dl);
+}
+
+/**
+ * Two villages should never look like the same village. Every island nudges its
+ * own palette by a fixed amount derived from its seed, so the type still reads
+ * at a glance ("that's a waste") while the place itself is recognisable
+ * ("that's the *pink* waste, I've been here").
+ */
+function tintPalette(pal: Palette, rng: Rng, dark: boolean): Palette {
+  const dh = (rng.next() - 0.5) * 44;         // hue swing
+  const dl = (rng.next() - 0.5) * (dark ? 0.06 : 0.1);
+  const seaShift = (rng.next() - 0.5) * 30;
+  return {
+    ...pal,
+    sky: [shift(pal.sky[0], dh, dl * 0.6), shift(pal.sky[1], dh * 0.8, dl * 0.4)],
+    sea: shift(pal.sea, seaShift, dl * 0.3),
+    seaDeep: shift(pal.seaDeep, seaShift, dl * 0.3),
+    sand: shift(pal.sand, dh * 0.5, dl * 0.5),
+    grass: shift(pal.grass, dh * 0.7, dl * 0.6),
+    rock: shift(pal.rock, dh * 0.4, dl * 0.4),
+    far: shift(pal.far, dh, dl * 0.3),
+  };
 }
 
 // ------------------------------------------------------------ shape helpers
@@ -556,24 +617,54 @@ function farIsles(rng: Rng, color: string): string {
   return out;
 }
 
-export function islandSVG(island: IslandDef, revealed: boolean): string {
+export interface IslandArtOptions {
+  /** draw the Flamingo standing here, waiting to be picked up */
+  flamingo?: boolean;
+  /** hide this companion somewhere in the scenery */
+  pet?: string | null;
+}
+
+export function islandSVG(island: IslandDef, opts: IslandArtOptions = {}): string {
   const rng = new Rng(island.seed * 7919 + 13);
-  const type: IslandType = revealed && island.type === 'flamingo' ? 'flamingo' : island.type;
-  const pal = paletteFor(type);
-  const uid = nextUid();
+  const type: IslandType = island.type;
   const dark = type === 'shadow';
+  const pal = tintPalette(paletteFor(type), rng, dark);
+  const uid = nextUid();
+
+  // every island sits differently in its own frame
+  const cxIsle = 170 + (rng.next() - 0.5) * 46;
+  const wIsle = 0.86 + rng.next() * 0.3;
+  const sunX = rng.next() > 0.5 ? 286 : 54;
+  const sunY = 38 + rng.next() * 22;
 
   const sun = dark
-    ? `<circle cx="286" cy="44" r="17" fill="${pal.sun}" opacity="0.85"/>
-       <circle cx="279" cy="40" r="15" fill="#4e4266"/>`
-    : `<circle cx="286" cy="48" r="24" fill="${pal.sun}" opacity="0.95"/>
-       <circle cx="286" cy="48" r="34" fill="${pal.sun}" opacity="0.3"/>`;
+    ? `<circle cx="${sunX}" cy="${sunY}" r="17" fill="${pal.sun}" opacity="0.85"/>
+       <circle cx="${sunX - 7}" cy="${sunY - 4}" r="15" fill="${shift(pal.sky[1], 0, -0.06)}"/>`
+    : `<circle cx="${sunX}" cy="${sunY}" r="24" fill="${pal.sun}" opacity="0.95"/>
+       <circle cx="${sunX}" cy="${sunY}" r="34" fill="${pal.sun}" opacity="0.3"/>`;
 
   const stars = dark
     ? `<g fill="#e8e3f2" class="sparkle">
          <circle cx="60" cy="34" r="1.4"/><circle cx="120" cy="22" r="1.1"/><circle cx="196" cy="40" r="1.3"/>
          <circle cx="248" cy="20" r="1"/><circle cx="96" cy="62" r="1.1"/>
        </g>`
+    : '';
+
+  // the bird, standing in the shallows and refusing to come to you
+  const flamingo = opts.flamingo
+    ? `<g class="pickup pickup-flamingo" data-pickup="flamingo" tabindex="0" role="button"
+         aria-label="Take the Flamingo of Dawn">
+         <ellipse cx="${(cxIsle + 48).toFixed(0)}" cy="118" rx="30" ry="36" fill="#ff8fb3" opacity="0.2" class="pickup-halo"/>
+         ${flamingoFigure(cxIsle + 40, 150, 0.78)}
+       </g>`
+    : '';
+
+  // and something alive tucked into the scenery, for whoever looks properly
+  const petBody = opts.pet ? creatureArt(opts.pet) : null;
+  const pet = petBody
+    ? `<g class="pickup pickup-pet" data-pickup="pet" tabindex="0" role="button"
+         aria-label="Something is hiding here"
+         transform="translate(${(cxIsle - 62).toFixed(0)},130) scale(0.42)">${petBody}</g>`
     : '';
 
   return `<svg viewBox="0 0 340 200" class="island-art" role="img" aria-label="${island.name}">
@@ -598,14 +689,18 @@ export function islandSVG(island: IslandDef, revealed: boolean): string {
       <path class="wave" d="M0 160 Q 20 154 40 160 T 80 160 T 120 160 T 160 160 T 200 160 T 240 160 T 280 160 T 320 160 T 360 160 V 200 H 0 Z" fill="${pal.sea}" opacity="0.75"/>
       <path class="wave wave-front" d="M0 174 Q 26 168 52 174 T 104 174 T 156 174 T 208 174 T 260 174 T 312 174 T 364 174 V 200 H 0 Z" fill="${pal.foam}" opacity="0.22"/>
 
-      <path d="${blobPath(rng, 170, 152, 108, 27)}" fill="${pal.sand}"/>
-      <path d="${blobPath(rng, 170, 149, 104, 24)}" fill="${pal.foam}" opacity="0.35"/>
-      <path d="${blobPath(rng, 170, 151, 100, 23)}" fill="${pal.sand}"/>
-      <path d="${blobPath(rng, 170, 141, 88, 18)}" fill="${pal.grass}" opacity="0.95"/>
-      <path d="${blobPath(rng, 168, 137, 70, 12)}" fill="${pal.grass}"/>
-      <path d="${blobPath(rng, 168, 135, 58, 8)}" fill="#fff8ec" opacity="0.12"/>
+      <g transform="translate(${(cxIsle - 170).toFixed(1)},0)">
+        <path d="${blobPath(rng, 170, 152, 108 * wIsle, 27)}" fill="${pal.sand}"/>
+        <path d="${blobPath(rng, 170, 149, 104 * wIsle, 24)}" fill="${pal.foam}" opacity="0.35"/>
+        <path d="${blobPath(rng, 170, 151, 100 * wIsle, 23)}" fill="${pal.sand}"/>
+        <path d="${blobPath(rng, 170, 141, 88 * wIsle, 18)}" fill="${pal.grass}" opacity="0.95"/>
+        <path d="${blobPath(rng, 170, 137, 70 * wIsle, 12)}" fill="${pal.grass}"/>
+        <path d="${blobPath(rng, 168, 135, 58 * wIsle, 8)}" fill="#fff8ec" opacity="0.12"/>
 
-      ${decorations(type, rng, pal)}
+        ${decorations(type, rng, pal)}
+      </g>
+      ${pet}
+      ${flamingo}
     </g>
   </svg>`;
 }
@@ -882,15 +977,35 @@ export function wheelSVG(wheel: WheelDef, uid: string): string {
       const y0 = cy + Math.sin(a0) * r;
       const x1 = cx + Math.cos(a1) * r;
       const y1 = cy + Math.sin(a1) * r;
-      const mid = ((i + 0.5) * seg - 90) * (Math.PI / 180);
-      const tx = cx + Math.cos(mid) * r * 0.62;
-      const ty = cy + Math.sin(mid) * r * 0.62;
-      const rot = (i + 0.5) * seg;
-      return `
-        <path d="M${cx} ${cy} L${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z"
-          fill="${s.color}" stroke="#fff8ec" stroke-width="2"/>
-        <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" transform="rotate(${rot + (rot > 90 && rot < 270 ? 180 : 0)} ${tx.toFixed(1)} ${ty.toFixed(1)})"
-          text-anchor="middle" dominant-baseline="middle" class="wheel-label">${s.label}</text>`;
+      return `<path class="wheel-slice" data-seg="${s.id}"
+          d="M${cx} ${cy} L${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z"
+          fill="${s.color}" stroke="#fff8ec" stroke-width="2.5"/>`;
+    })
+    .join('');
+
+  // Labels sit along their slice's spoke, centred on the middle of the spoke so
+  // they can never run off either end and get clipped by the viewBox. They are
+  // flipped on the left half so that the segment under the pointer — the one
+  // that actually matters when the wheel stops — always reads the right way up.
+  const inner = 36;
+  const outer = r - 10;
+  const midR = (inner + outer) / 2;
+  const room = outer - inner;
+
+  const labels = wheel.segments
+    .map((s, i) => {
+      const mid = (i + 0.5) * seg - 90;
+      const flip = mid > 90 || mid < -90;
+      const rot = flip ? mid + 180 : mid;
+      const rad = (mid * Math.PI) / 180;
+      const x = cx + Math.cos(rad) * midR;
+      const y = cy + Math.sin(rad) * midR;
+      // shrink to fit the spoke rather than spill over the rim
+      const size = Math.max(7.5, Math.min(11.5, room / (s.label.length * 0.56)));
+      return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"
+          transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"
+          text-anchor="middle" dominant-baseline="middle" class="wheel-label" data-seg="${s.id}"
+          style="font-size:${size.toFixed(1)}px">${s.label}</text>`;
     })
     .join('');
 
@@ -901,7 +1016,8 @@ export function wheelSVG(wheel: WheelDef, uid: string): string {
         <circle cx="${cx}" cy="${cy}" r="${r + 5}" fill="#fff8ec"/>
         <circle cx="${cx}" cy="${cy}" r="${r + 5}" fill="none" stroke="#e8b84a" stroke-width="3"/>
         ${slices}
-        <circle cx="${cx}" cy="${cy}" r="16" fill="#fff8ec" stroke="#e8b84a" stroke-width="3"/>
+        ${labels}
+        <circle cx="${cx}" cy="${cy}" r="17" fill="#fff8ec" stroke="#e8b84a" stroke-width="3"/>
       </g>
     </svg>
   </div>`;

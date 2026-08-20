@@ -96,6 +96,17 @@ const WHISTLE = `
     <path d="M-4 14 Q 2 20 -2 26"/><path d="M6 14 Q 13 21 8 28"/>
   </g>`;
 
+const COMPASS = `
+  <circle cx="0" cy="0" r="26" fill="#c9a86d" stroke="#8a6d3b" stroke-width="3"/>
+  <circle cx="0" cy="0" r="20" fill="#f7ecd9"/>
+  <g stroke="#8a6d3b" stroke-width="1.6" stroke-linecap="round">
+    <path d="M0 -20 L0 -16 M0 20 L0 16 M-20 0 L-16 0 M20 0 L16 0"/>
+  </g>
+  <path d="M0 -15 L5 3 L0 0 L-5 3 Z" fill="#e8638f"/>
+  <path d="M0 15 L5 -3 L0 0 L-5 -3 Z" fill="#fff8ec" stroke="#8a6d3b" stroke-width="0.8"/>
+  <circle cx="0" cy="0" r="2.6" fill="#8a6d3b"/>
+  <path d="M-8 -30 Q 0 -34 8 -30" stroke="#8a6d3b" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+
 const TRICORN = `
   <path d="M-30 6 Q 0 -6 30 6 Q 30 16 0 16 Q -30 16 -30 6 Z" fill="#3a314d"/>
   <path d="M-22 6 Q -16 -18 0 -20 Q 16 -18 22 6 Z" fill="#4a4064"/>
@@ -134,6 +145,7 @@ const ITEM_ICONS: Record<string, IconDef> = {
 
   // alive, or worn — drawn here
   penguinWhistle: drawn(WHISTLE),
+  compass: drawn(COMPASS),
   penguin: drawn(PENGUIN),
   chartParrot: drawn(PARROT),
   luckyCrab: drawn(CRAB),
@@ -175,4 +187,13 @@ export function uiIcon(name: keyof typeof UI_ICONS, size = 18): string {
 
 export function hasItemIcon(itemId: string): boolean {
   return ITEM_ICONS[itemId] !== undefined;
+}
+
+/**
+ * The raw drawing for a living thing, so island scenery can hide one in the
+ * bushes. Returns null for anything that isn't an animal.
+ */
+export function creatureArt(id: string): string | null {
+  const def = ITEM_ICONS[id];
+  return def && def.kind === 'drawn' ? def.body : null;
 }

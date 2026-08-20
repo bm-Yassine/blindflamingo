@@ -3,6 +3,7 @@ import type {
   Dir,
   DuelGameId,
   DuelMove,
+  EndMode,
   IslandDef,
   MapDef,
   Rps,
@@ -133,7 +134,15 @@ export interface Arrival {
   encounter: Encounter | null;
   /** harbour stock, null when not shopping */
   shop: ShopStock | null;
-  flamingoSeized: boolean;
+  /**
+   * The Flamingo is standing right here, in plain sight, and has not been
+   * picked up yet. The player has to actually reach out and take it.
+   */
+  flamingoHere: boolean;
+  /** something is hiding in this island's artwork, and nobody has spotted it */
+  petHere: boolean;
+  /** you are in the dark and may spin again instead of sailing */
+  canShadowSpin: boolean;
   /** somebody's painted driftwood got you */
   decoy: boolean;
   won: boolean;
@@ -188,6 +197,48 @@ const VIBES: Record<string, string> = {
   flamingo: 'it looks quiet', // the flamingo island lies
 };
 
+// Nobody wants to read "−10 gold." forty times in an evening. Especially not
+// when the joke writes itself: you had nothing to lose in the first place.
+
+const GAIN_QUIPS = [
+  'You count it twice, just to be sure.',
+  'You do not ask where it came from.',
+  'It goes straight into the boot. That is where it lives now.',
+  'Somewhere, a fisherman feels vaguely poorer and cannot say why.',
+  'You try to look like this happens to you all the time.',
+];
+
+const LOSS_QUIPS = [
+  'You take it well. Outwardly.',
+  'You explain, at length, that this was part of the plan.',
+  'The wheel does not apologise. The wheel never apologises.',
+  'You hear coins land somewhere behind you and decide not to look.',
+  'That was going to be a hat.',
+];
+
+const SCRAPED_QUIPS = [
+  'That was everything. Every last coin. The wheel scrapes the bottom of the purse and looks disappointed.',
+  'It takes the lot and turns the purse inside out to check.',
+  'Gone. All of it. You shake the purse and one moth comes out.',
+];
+
+const BROKE_QUIPS = [
+  'The wheel reaches into your purse, finds nothing, and looks genuinely offended.',
+  'You have no gold. The wheel pauses, recalculates, and takes nothing from nothing.',
+  'It tries to rob you. You show it the empty purse. There is an awkward silence.',
+  'Nothing happens, because you own nothing. Being broke has, for one moment, paid off.',
+  'You cannot lose what you never had. Small mercies, mostly small.',
+];
+
+const NOTHING_TO_DROP_QUIPS = [
+  'The heat tries to shake something out of your bag. Your bag is empty. The desert is disappointed in both of you.',
+  'You brace for the loss. Nothing falls out. You own literally nothing. The dunes seem embarrassed.',
+  'The wind rifles through your belongings, finds a boot and some lint, and puts them back.',
+];
+
+/** companions that can be found hiding in an island's artwork */
+const HIDEABLE_COMPANIONS = ['chartParrot', 'luckyCrab', 'shipCat'];
+
 const MAX_CHAINED_SPINS = 4;
 const DUEL_GAME_IDS: DuelGameId[] = ['rps', 'tide', 'dive'];
 const STARTING_GOLD = 12;
@@ -217,12 +268,15 @@ export class Game {
   static newGame(
     mapId: string,
     players: { name: string; characterId: string }[],
+    endMode: EndMode = 'home',
   ): Game {
     const seed = Date.now() % 2147483647;
     const rng = new Rng(seed);
     const map = mapById(mapId);
 
     const flamingoAt = rng.pick(map.flamingoCandidates);
+    // one island is hiding an animal in its scenery; which animal is a surprise
+    const hidden = rng.pick(HIDEABLE_COMPANIONS);
 
     const spawnPool = map.randomSpawn
       ? map.islands.filter((i) => i.type === 'simple' && i.id !== flamingoAt)
@@ -245,6 +299,7 @@ export class Game {
       gripArmed: false,
       stormstepArmed: false,
       teleportNext: false,
+      compassArmed: false,
       hasFlamingo: false,
       stats: emptyStats(),
       wheelHits: mkWheelHits(),
@@ -253,6 +308,8 @@ export class Game {
     const state: GameState = {
       screen: 'game',
       mapId,
+      endMode,
+      secretPet: { islandId: map.secretIsland, companionId: hidden, foundBy: null },
       flamingoAt,
       flamingoSeized: false,
       players: playerStates,
@@ -268,6 +325,7 @@ export class Game {
     };
 
     const game = new Game(state);
+    for (const p of state.players) p.stats.islandsSeen.push(p.islandId);
     game.persist();
     return game;
   }
@@ -395,7 +453,9 @@ export class Game {
       duel: null,
       encounter: null,
       shop: null,
-      flamingoSeized: false,
+      flamingoHere: false,
+      petHere: false,
+      canShadowSpin: false,
       decoy: false,
       won: false,
     };
@@ -425,7 +485,9 @@ export class Game {
         this.giveGold(owner, stolen);
         owner.stats.hazardsSprung++;
         arrival.notes.push(
-          `A trap snaps shut! ${owner.name}'s trap eats your island event and ${stolen} gold.`,
+          stolen === 0
+            ? `A trap snaps shut! It is ${owner.name}'s. It goes through your purse, finds nothing, and holds onto your ankle out of spite. You lose the island event and nothing else.`
+            : `A trap snaps shut! ${owner.name}'s trap eats your island event and ${stolen} gold.`,
         );
         this.log(`${p.name} stepped into ${owner.name}'s trap.`);
         this.afterArrival(arrival);
@@ -437,7 +499,9 @@ export class Game {
         arrival.decoy = true;
         arrival.notes.push(
           'Painted driftwood. A beak nailed on crooked. Somewhere, someone is laughing at you.',
-          `You lose your island event and ${cost} gold pretending that never happened.`,
+          cost === 0
+            ? 'You would pay good money for nobody to have seen that. You do not have good money. You have no money at all.'
+            : `You lose your island event and ${cost} gold pretending that never happened.`,
         );
         this.log(`${p.name} fell for ${owner.name}'s decoy flamingo.`);
         this.afterArrival(arrival);
@@ -445,65 +509,79 @@ export class Game {
       }
     }
 
-    // the flamingo?
+    // the flamingo — visible, unbothered, and entirely unwilling to come to you
     if (!this.state.flamingoSeized && islandId === this.state.flamingoAt) {
-      this.state.flamingoSeized = true;
-      p.hasFlamingo = true;
-      p.stats.flamingoGrabs++;
-      arrival.flamingoSeized = true;
+      arrival.flamingoHere = true;
       arrival.notes.push(
-        'The reeds part. A tall pink silhouette turns its head. THE FLAMINGO OF DAWN.',
-        `It studies ${p.name} for a long moment… and follows.`,
-        'Every other compass in the archipelago swings pink. They all know where you are now.',
+        'The reeds part. Standing in the shallows, ankle-deep and completely unbothered:',
+        'THE FLAMINGO OF DAWN.',
+        'It looks at you the way a cat looks at a closed door. It is not going to come to you.',
       );
-      this.log(`${p.name} FOUND THE FLAMINGO at ${island.name}!`);
-      this.log('Every other compass now burns pink. The hunt is on.');
-      this.afterArrival(arrival);
-      return arrival;
+      this.log(`${p.name} has found the Flamingo at ${island.name}!`);
+    }
+
+    // something alive in the scenery, if nobody has spotted it yet
+    if (this.state.secretPet.islandId === islandId && this.state.secretPet.foundBy === null) {
+      arrival.petHere = true;
     }
 
     // meeting the carrier (either way round) means a fight — no pact survives the bird
     const here = this.state.players.filter((q) => q.id !== p.id && q.islandId === islandId);
     const carrierHere = here.find((q) => q.hasFlamingo);
-    if (p.hasFlamingo && here.length > 0) {
-      const challenger = this.rng.pick(here);
-      arrival.notes.push(...this.dissolvePact(p, challenger, true));
-      arrival.duel = this.makeDuel(
-        'steal',
-        challenger.id,
-        `${challenger.name} was waiting for you. The Flamingo watches, unimpressed.`,
+
+    // ...except at home. Everyone casts off from here, and the old rule of the
+    // isles is that nobody draws on anybody within sight of the nest.
+    if (island.type === 'home' && here.length > 0) {
+      arrival.notes.push(
+        here.length === 1
+          ? `${here[0].name} is here too. Nobody starts anything within sight of the nest — that is the one rule everybody keeps.`
+          : 'The others are here too. Nobody starts anything within sight of the nest.',
       );
-      this.persist();
-      return arrival;
-    }
-    if (carrierHere) {
-      arrival.notes.push(...this.dissolvePact(p, carrierHere, true));
-      arrival.duel = this.makeDuel(
-        'steal',
-        carrierHere.id,
-        `You caught up with ${carrierHere.name} — and the Flamingo.`,
-      );
-      this.persist();
-      return arrival;
     }
 
-    // just two captains and an island. Sort each other out first; the island
-    // itself waits its turn and is resolved by resumeArrival().
-    if (here.length > 0) {
-      const other = this.rng.pick(here);
-      const allied = p.allies.includes(other.id);
-      arrival.encounter = {
-        otherId: other.id,
-        otherName: other.name,
-        allied,
-        intro: allied
-          ? `${other.name} is already ashore, and waves you in. You have a pact.`
-          : `${other.name} is already ashore. Their hand is somewhere near their belt.`,
-      };
-      this.log(`${p.name} ran into ${other.name} on ${island.name}.`);
-      this.persist();
-      return arrival;
+    // everything below is off the table on neutral ground
+    if (island.type !== 'home') {
+      if (p.hasFlamingo && here.length > 0) {
+        const challenger = this.rng.pick(here);
+        arrival.notes.push(...this.dissolvePact(p, challenger, true));
+        arrival.duel = this.makeDuel(
+          'steal',
+          challenger.id,
+          `${challenger.name} was waiting for you. The Flamingo watches, unimpressed.`,
+        );
+        this.persist();
+        return arrival;
+      }
+      if (carrierHere) {
+        arrival.notes.push(...this.dissolvePact(p, carrierHere, true));
+        arrival.duel = this.makeDuel(
+          'steal',
+          carrierHere.id,
+          `You caught up with ${carrierHere.name} — and the Flamingo.`,
+        );
+        this.persist();
+        return arrival;
+      }
+
+      // just two captains and an island. Sort each other out first; the island
+      // itself waits its turn and is resolved by resumeArrival().
+      if (here.length > 0) {
+        const other = this.rng.pick(here);
+        const allied = p.allies.includes(other.id);
+        arrival.encounter = {
+          otherId: other.id,
+          otherName: other.name,
+          allied,
+          intro: allied
+            ? `${other.name} is already ashore, and waves you in. You have a pact.`
+            : `${other.name} is already ashore. Their hand is somewhere near their belt.`,
+        };
+        this.log(`${p.name} ran into ${other.name} on ${island.name}.`);
+        this.persist();
+        return arrival;
+      }
     }
+
 
     // home with the bird?
     if (island.type === 'home' && p.hasFlamingo) {
@@ -554,6 +632,12 @@ export class Game {
         arrival.notes.push(island.blurb);
         p.teleportNext = true;
         break;
+      case 'simple': {
+        arrival.notes.push(island.blurb);
+        const hint = this.quietIslandHint();
+        if (hint) arrival.notes.push(hint);
+        break;
+      }
       case 'penguin': {
         arrival.notes.push(island.blurb);
         if (!p.companions.includes('penguin')) {
@@ -594,7 +678,9 @@ export class Game {
       duel: null,
       encounter: null,
       shop: null,
-      flamingoSeized: false,
+      flamingoHere: false,
+      petHere: false,
+      canShadowSpin: false,
       decoy: false,
       won: false,
     };
@@ -603,8 +689,49 @@ export class Game {
     return arrival;
   }
 
+  /**
+   * The quiet islands are otherwise dead air, so they whisper. Sometimes a
+   * heading, sometimes only how warm the trail is, sometimes pure nonsense.
+   */
+  private quietIslandHint(): string | null {
+    const p = this.player;
+    const target = this.state.flamingoSeized
+      ? this.state.players.find((q) => q.hasFlamingo)?.islandId
+      : this.state.flamingoAt;
+    if (!target || target === p.islandId) return null;
+
+    const roll = this.rng.next();
+    if (roll < 0.45) {
+      const heading = this.directionToward(p.islandId, target);
+      if (heading) {
+        return this.rng.pick([
+          `Every gull on the rock is facing ${DIR_LABEL[heading]}. That is probably nothing.`,
+          `The reeds all lean ${DIR_LABEL[heading]}, and there is no wind.`,
+          `A single pink feather is caught in the grass, pointing ${DIR_LABEL[heading]}.`,
+          `The sand is scuffed with long thin footprints, heading ${DIR_LABEL[heading]}.`,
+        ]);
+      }
+    }
+    if (roll < 0.8) {
+      const hops = this.distance(p.islandId, target);
+      if (!Number.isFinite(hops)) return 'The air here smells of absolutely nothing. Not even salt.';
+      if (hops <= 1) return 'The whole island smells of dawn. You are extremely close. Suspiciously close.';
+      if (hops <= 2) return 'Something pink has been through here recently. The air still feels warm.';
+      if (hops <= 4) return 'You catch the faintest smell of dawn on the wind. Faint, but there.';
+      return 'Nothing but cold salt out here. Whatever you are looking for, it is a long way off.';
+    }
+    return this.rng.pick([
+      'A crab watches you cross the whole beach and offers no help whatsoever.',
+      'Someone has stacked forty stones into a tower here. There is no note.',
+      'You find a boot. One boot. You put it back exactly where it was.',
+      'The wind makes a noise here that sounds almost like a word. Almost.',
+      'Nothing happens on this island. It is very good at that.',
+    ]);
+  }
+
   /** move on to the "after" phase unless input is still needed */
   private afterArrival(arrival: Arrival): void {
+    arrival.canShadowSpin = this.currentIsland.type === 'shadow' && this.state.winner === null;
     if (!arrival.duel && !arrival.won) {
       this.state.phase = 'after';
     }
@@ -698,13 +825,21 @@ export class Game {
     const notes: string[] = [];
     const gain = (n: number) => {
       this.giveGold(p, n);
-      notes.push(`+${n} gold.`);
+      notes.push(`+${n} gold. ${this.rng.pick(GAIN_QUIPS)}`);
     };
     const lose = (n: number) => {
+      const had = p.gold;
       const real = this.takeGold(p, n);
-      if (real === 0) notes.push('Your pockets were already empty.');
-      else if (p.companions.includes('luckyCrab')) notes.push(`−${real} gold — the crab kept the rest.`);
-      else notes.push(`−${real} gold.`);
+      if (real === 0) {
+        notes.push(this.rng.pick(BROKE_QUIPS));
+      } else if (real < n && p.gold === 0) {
+        notes.push(`−${real} gold. ${this.rng.pick(SCRAPED_QUIPS)}`);
+      } else if (p.companions.includes('luckyCrab') && real < n) {
+        notes.push(`−${real} gold. The crab clamps down on the rest and refuses to discuss it.`);
+      } else {
+        notes.push(`−${real} gold. ${this.rng.pick(LOSS_QUIPS)}`);
+      }
+      void had;
     };
 
     switch (segmentId) {
@@ -728,7 +863,7 @@ export class Game {
       }
       case 'dropItem': {
         if (p.items.length === 0) {
-          notes.push('You have nothing to drop. The desert is disappointed.');
+          notes.push(this.rng.pick(NOTHING_TO_DROP_QUIPS));
         } else {
           const idx = this.rng.int(p.items.length);
           const [dropped] = p.items.splice(idx, 1);
@@ -797,7 +932,9 @@ export class Game {
       duel: null,
       encounter: null,
       shop: null,
-      flamingoSeized: false,
+      flamingoHere: false,
+      petHere: false,
+      canShadowSpin: false,
       decoy: false,
       won: false,
     };
@@ -927,7 +1064,11 @@ export class Game {
       } else if (outcome === 'lose') {
         p.stats.duelsLost++;
         const real = this.takeGold(p, setup.stakes);
-        result.notes.push(`The warheads cheer and shake you down. −${real} gold.`);
+        result.notes.push(
+          real === 0
+            ? 'The warheads cheer, turn you upside down, and shake. Nothing falls out. They lose interest immediately.'
+            : `The warheads cheer and shake you down. −${real} gold.`,
+        );
       } else {
         result.notes.push('A draw. The warheads respect that, oddly.');
       }
@@ -1048,6 +1189,103 @@ export class Game {
     return result;
   }
 
+  // ------------------------------------------------------------- picking things up
+
+  /** is the bird standing on this island, still unclaimed? */
+  flamingoIsHere(): boolean {
+    return !this.state.flamingoSeized && this.player.islandId === this.state.flamingoAt;
+  }
+
+  /** the hidden animal on this island, if nobody has spotted it yet */
+  hiddenPetHere(): string | null {
+    const s = this.state.secretPet;
+    if (s.foundBy !== null) return null;
+    return s.islandId === this.player.islandId ? s.companionId : null;
+  }
+
+  /**
+   * Actually take the bird. Deliberately a player action rather than something
+   * that happens on arrival — the whole point is that you have to spot it.
+   */
+  takeFlamingo(): { notes: string[]; won: boolean } {
+    if (!this.flamingoIsHere()) return { notes: [], won: false };
+    const p = this.player;
+    this.state.flamingoSeized = true;
+    p.hasFlamingo = true;
+    p.stats.flamingoGrabs++;
+
+    const notes = [
+      `It studies ${p.name} for a long moment… and then walks over and stands beside your boat.`,
+    ];
+    this.log(`${p.name} SEIZED THE FLAMINGO at ${this.currentIsland.name}!`);
+
+    let won = false;
+    if (this.state.endMode === 'find') {
+      this.state.winner = p.id;
+      this.state.screen = 'gameover';
+      won = true;
+      notes.push('And that is that. The Flamingo of Dawn has chosen, and the voyage is over.');
+      this.log(`${p.name} found the Flamingo first. The voyage ends there.`);
+    } else {
+      notes.push(
+        'Every other compass in the archipelago swings pink. They all know where you are now.',
+        'Carry it home. Watch your back.',
+      );
+      this.log('Every other compass now burns pink. The hunt is on.');
+    }
+    this.persist();
+    return { notes, won };
+  }
+
+  /** you spotted something alive in the scenery and it is yours now */
+  adoptHiddenPet(): string[] {
+    const id = this.hiddenPetHere();
+    if (!id) return [];
+    const p = this.player;
+    this.state.secretPet.foundBy = p.id;
+    if (p.companions.includes(id)) {
+      const g = this.giveGold(p, 12);
+      this.log(`${p.name} found the hidden ${itemById(id).name} — and already had one.`);
+      this.persist();
+      return [
+        `You already have one of these. The two of them stare at each other in silence.`,
+        `It leaves you ${g} gold out of sheer embarrassment and waddles off.`,
+      ];
+    }
+    p.companions.push(id);
+    this.log(`${p.name} found the hidden ${itemById(id).name}!`);
+    this.persist();
+    return [
+      `Something moves in the scenery. It has been watching you this whole time.`,
+      `A ${itemById(id).name} climbs aboard as though this was always the arrangement.`,
+      itemById(id).description.replace(/^Companion\. /, ''),
+    ];
+  }
+
+  /** in the dark you may spin again instead of sailing anywhere */
+  shadowSpin(): Arrival {
+    const arrival: Arrival = {
+      island: this.currentIsland,
+      travel: null,
+      notes: ['You stay exactly where you are and let the dark deal again.'],
+      postNotes: [],
+      spins: [],
+      duel: null,
+      encounter: null,
+      shop: null,
+      flamingoHere: false,
+      petHere: false,
+      canShadowSpin: false,
+      decoy: false,
+      won: false,
+    };
+    this.state.phase = 'event';
+    this.runSpins(arrival, 'shadow');
+    this.postSpinCheck(arrival);
+    this.afterArrival(arrival);
+    return arrival;
+  }
+
   // ------------------------------------------------------------- pacts
 
   allies(p: PlayerState): PlayerState[] {
@@ -1145,29 +1383,41 @@ export class Game {
    */
   flamingoHint(): FlamingoHint {
     const idle: FlamingoHint = { active: false, dirs: [], here: false, carrierName: '' };
-    if (!this.state.flamingoSeized || this.state.winner !== null) return idle;
+    if (this.state.winner !== null) return idle;
 
     const p = this.player;
     if (p.hasFlamingo) return idle;
 
-    const carrier = this.state.players.find((q) => q.hasFlamingo);
-    if (!carrier) return idle;
+    // before the bird is found only the Dawn Compass can see it; afterwards
+    // the carrier glows for everybody, whether they like it or not
+    let targetIsland: string;
+    let carrierName: string;
+    if (this.state.flamingoSeized) {
+      const carrier = this.state.players.find((q) => q.hasFlamingo);
+      if (!carrier) return idle;
+      targetIsland = carrier.islandId;
+      carrierName = carrier.name;
+    } else {
+      if (!p.compassArmed) return idle;
+      targetIsland = this.state.flamingoAt;
+      carrierName = '';
+    }
 
-    if (carrier.islandId === p.islandId) {
-      return { active: true, dirs: [], here: true, carrierName: carrier.name };
+    if (targetIsland === p.islandId) {
+      return { active: true, dirs: [], here: true, carrierName };
     }
 
     const scored = this.exits(p.islandId, p.stormstepArmed).map((e) => ({
       dir: e.dir,
-      dist: this.distance(e.to, carrier.islandId),
+      dist: this.distance(e.to, targetIsland),
     }));
     const best = Math.min(...scored.map((s) => s.dist));
     if (!Number.isFinite(best)) {
-      return { active: true, dirs: [], here: false, carrierName: carrier.name };
+      return { active: true, dirs: [], here: false, carrierName };
     }
 
     const dirs = [...new Set(scored.filter((s) => s.dist === best).map((s) => s.dir))];
-    return { active: true, dirs, here: false, carrierName: carrier.name };
+    return { active: true, dirs, here: false, carrierName };
   }
 
   /** hops from a to b following the currents, or Infinity if the sea says no */
@@ -1299,6 +1549,18 @@ export class Game {
         p.extraTurns++;
         notes.push('Cold and electric. You feel like sailing twice today.');
         break;
+      case 'compass': {
+        p.compassArmed = true;
+        const target = this.state.flamingoSeized
+          ? this.state.players.find((q) => q.hasFlamingo)?.islandId
+          : this.state.flamingoAt;
+        notes.push(
+          target === p.islandId
+            ? 'The needle spins twice, stops dead, and points at your own boots. Oh.'
+            : 'The old needle shudders awake. For this turn, your compass knows exactly where to look.',
+        );
+        break;
+      }
       case 'greenPotion':
         p.stormstepArmed = true;
         notes.push('Bitter, herbal, faintly rude. The currents stop insisting they only go one way.');
@@ -1375,7 +1637,11 @@ export class Game {
           }
         } else {
           const stolen = this.takeGold(p, 3);
-          notes.push(`The penguin grabs ${stolen} gold and waddles away at incredible speed.`);
+          notes.push(
+            stolen === 0
+              ? 'The penguin goes through your pockets with alarming expertise, finds nothing, and gives you a look of profound pity.'
+              : `The penguin grabs ${stolen} gold and waddles away at incredible speed.`,
+          );
         }
         break;
       }
@@ -1550,6 +1816,7 @@ export class Game {
     const p = this.player;
     if (p.abilityCooldown > 0) p.abilityCooldown--;
     p.stormstepArmed = false;
+    p.compassArmed = false;
 
     if (p.extraTurns > 0) {
       p.extraTurns--;

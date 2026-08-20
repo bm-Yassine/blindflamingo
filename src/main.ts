@@ -40,7 +40,7 @@ function toMenu(): void {
 function toSetup(): void {
   show(
     setupScreen((result) => {
-      game = Game.newGame(result.mapId, result.players);
+      game = Game.newGame(result.mapId, result.players, result.endMode);
       toGame();
     }, toMenu),
   );

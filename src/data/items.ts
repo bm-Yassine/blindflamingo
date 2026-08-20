@@ -56,6 +56,15 @@ export const ITEMS: Record<string, ItemDef> = {
     kind: 'consumable',
     tier: 2,
   },
+  compass: {
+    id: 'compass',
+    name: 'Dawn Compass',
+    description: 'Wakes up for one turn: your compass glows toward the Flamingo while it lasts.',
+    price: 21,
+    emoji: '\u{1F9ED}',
+    kind: 'consumable',
+    tier: 2,
+  },
   spyglass: {
     id: 'spyglass',
     name: 'Salt-Pitted Spyglass',
@@ -94,32 +103,33 @@ export const ITEMS: Record<string, ItemDef> = {
     kind: 'consumable',
     tier: 3,
   },
+  // ------------------------------------------- companions: found, never sold
   chartParrot: {
     id: 'chartParrot',
     name: 'Chart Parrot',
     description: 'Companion. Every turn it squawks the name of one island next to you.',
-    price: 38,
+    price: 0,
     emoji: '\u{1F99C}',
     kind: 'companion',
-    tier: 3,
+    tier: 0,
   },
   luckyCrab: {
     id: 'luckyCrab',
     name: 'Lucky Crab',
     description: 'Companion. Pinches the purse shut: every gold loss you take is halved.',
-    price: 32,
+    price: 0,
     emoji: '\u{1F980}',
     kind: 'companion',
-    tier: 3,
+    tier: 0,
   },
   shipCat: {
     id: 'shipCat',
     name: 'Ship Cat',
     description: 'Companion. Finds every trap and decoy before you do, and eats the bait.',
-    price: 27,
+    price: 0,
     emoji: '\u{1F408}',
     kind: 'companion',
-    tier: 3,
+    tier: 0,
   },
 
   // ---------------------------------------------------------- cosmetics (curio stall)
@@ -207,8 +217,11 @@ export const SHOP_CRATES = [
   ...byTier(2, ['consumable', 'placeable']),
 ];
 
-/** the shelf behind the counter: one expensive thing, and not always there */
-export const SHOP_DEEP_SHELF = byTier(3, ['consumable', 'companion']);
+/**
+ * The shelf behind the counter: one expensive thing, and not always there.
+ * Companions are deliberately absent — you find those, you don't buy them.
+ */
+export const SHOP_DEEP_SHELF = byTier(3, ['consumable']);
 
 /** the curio stall next door: hats for captains with more gold than sense */
 export const SHOP_CURIOS = Object.values(ITEMS)

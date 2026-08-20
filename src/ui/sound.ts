@@ -13,26 +13,194 @@ export function isMuted(): boolean {
   return muted;
 }
 
-// background music: "Moonlit Lullaby for the Lost" (CC0, opengameart.org)
-let musicEl: HTMLAudioElement | null = null;
+// ---------------------------------------------------------------------------
+// The soundtrack is not a file. It is the sea.
+//
+// Rather than loop a song, we synthesize an endless shoreline: layered wave
+// washes on filtered noise, a slow wind, the occasional gull, and a sparse
+// pentatonic marimba that wanders in every few seconds and leaves again. It
+// never repeats, it never gets loud, and it costs zero bytes to download —
+// which also means the whole game installs about 1.6 MB lighter than it did
+// when this was an .ogg.
+// ---------------------------------------------------------------------------
 
-/** call from a user gesture — browsers won't autoplay otherwise */
-export function startMusic(): void {
-  if (!musicEl) {
-    musicEl = new Audio('/music/moonlit-lullaby.ogg');
-    musicEl.loop = true;
-    musicEl.volume = 0.3;
+let ambience: {
+  master: GainNode;
+  nodes: AudioScheduledSourceNode[];
+  timers: number[];
+} | null = null;
+
+/** a few seconds of steady noise we can loop forever as the body of the sea */
+function noiseBuffer(a: AudioContext, seconds = 4): AudioBuffer {
+  const len = Math.floor(a.sampleRate * seconds);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const data = buf.getChannelData(0);
+  // brown-ish noise: much softer and more "water" than white
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const white = Math.random() * 2 - 1;
+    last = (last + 0.02 * white) / 1.02;
+    data[i] = last * 3.2;
   }
-  if (!muted) void musicEl.play().catch(() => {});
+  return buf;
+}
+
+/** one breathing wave layer: noise -> lowpass -> slow swelling gain */
+function waveLayer(a: AudioContext, out: GainNode, period: number, cutoff: number, level: number) {
+  const src = a.createBufferSource();
+  src.buffer = noiseBuffer(a);
+  src.loop = true;
+
+  const filter = a.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = cutoff;
+  filter.Q.value = 0.6;
+
+  const swell = a.createGain();
+  swell.gain.value = level * 0.5;
+
+  // an LFO drives the swell so the wash rolls in and out
+  const lfo = a.createOscillator();
+  lfo.type = 'sine';
+  lfo.frequency.value = 1 / period;
+  const lfoDepth = a.createGain();
+  lfoDepth.gain.value = level * 0.45;
+  lfo.connect(lfoDepth).connect(swell.gain);
+
+  src.connect(filter).connect(swell).connect(out);
+  src.start();
+  lfo.start();
+  return [src, lfo];
+}
+
+const PENTATONIC = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
+
+/** a single soft marimba-ish note, long tail, never in a hurry */
+function ambientNote(a: AudioContext, out: GainNode, freq: number, level: number): void {
+  const now = a.currentTime;
+  const osc = a.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.value = freq;
+
+  const body = a.createGain();
+  body.gain.setValueAtTime(0.0001, now);
+  body.gain.exponentialRampToValueAtTime(level, now + 0.08);
+  body.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
+
+  const soften = a.createBiquadFilter();
+  soften.type = 'lowpass';
+  soften.frequency.value = 1400;
+
+  osc.connect(body).connect(soften).connect(out);
+  osc.start(now);
+  osc.stop(now + 3.6);
+}
+
+/** a gull, somewhere off to the side, minding its own business */
+function gull(a: AudioContext, out: GainNode): void {
+  const now = a.currentTime;
+  const osc = a.createOscillator();
+  osc.type = 'sawtooth';
+  const g = a.createGain();
+  const filter = a.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 1800;
+  filter.Q.value = 4;
+
+  const base = 900 + Math.random() * 400;
+  osc.frequency.setValueAtTime(base, now);
+  osc.frequency.exponentialRampToValueAtTime(base * 1.5, now + 0.09);
+  osc.frequency.exponentialRampToValueAtTime(base * 0.75, now + 0.32);
+
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.035, now + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+
+  osc.connect(filter).connect(g).connect(out);
+  osc.start(now);
+  osc.stop(now + 0.45);
+}
+
+function startAmbience(): void {
+  if (ambience || muted) return;
+  const a = ac();
+  const master = a.createGain();
+  master.gain.value = 0;
+  master.connect(a.destination);
+  // fade the shoreline in rather than dropping the player into it
+  master.gain.linearRampToValueAtTime(0.5, a.currentTime + 4);
+
+  const nodes: AudioScheduledSourceNode[] = [];
+  // three wave layers on unrelated periods never line back up
+  nodes.push(...waveLayer(a, master, 9.5, 520, 0.13));
+  nodes.push(...waveLayer(a, master, 14.3, 320, 0.1));
+  nodes.push(...waveLayer(a, master, 23.7, 900, 0.045));
+
+  const timers: number[] = [];
+  const scheduleNote = (): void => {
+    if (!ambience) return;
+    const roll = Math.random();
+    const freq = PENTATONIC[Math.floor(Math.random() * PENTATONIC.length)];
+    ambientNote(a, master, freq, 0.045);
+    // now and then a second note leans against the first
+    if (roll < 0.3) {
+      const partner = PENTATONIC[Math.floor(Math.random() * PENTATONIC.length)];
+      window.setTimeout(() => ambience && ambientNote(a, master, partner, 0.03), 420);
+    }
+    timers.push(window.setTimeout(scheduleNote, 3200 + Math.random() * 6500));
+  };
+  const scheduleGull = (): void => {
+    if (!ambience) return;
+    gull(a, master);
+    timers.push(window.setTimeout(scheduleGull, 18000 + Math.random() * 42000));
+  };
+
+  ambience = { master, nodes, timers };
+  timers.push(window.setTimeout(scheduleNote, 2500));
+  timers.push(window.setTimeout(scheduleGull, 9000));
+}
+
+function stopAmbience(): void {
+  if (!ambience) return;
+  const { master, nodes, timers } = ambience;
+  ambience = null;
+  for (const id of timers) window.clearTimeout(id);
+  try {
+    const a = ac();
+    master.gain.cancelScheduledValues(a.currentTime);
+    master.gain.setValueAtTime(master.gain.value, a.currentTime);
+    master.gain.linearRampToValueAtTime(0.0001, a.currentTime + 0.8);
+    window.setTimeout(() => {
+      for (const n of nodes) {
+        try {
+          n.stop();
+        } catch {
+          // already stopped
+        }
+      }
+      master.disconnect();
+    }, 900);
+  } catch {
+    // no audio, no problem
+  }
+}
+
+/** call from a user gesture — browsers won't let us make noise otherwise */
+export function startMusic(): void {
+  if (muted) return;
+  try {
+    void ac().resume();
+    startAmbience();
+  } catch {
+    // no audio, no problem
+  }
 }
 
 export function toggleMute(): boolean {
   muted = !muted;
   localStorage.setItem('bf-muted', muted ? '1' : '0');
-  if (musicEl) {
-    if (muted) musicEl.pause();
-    else void musicEl.play().catch(() => {});
-  }
+  if (muted) stopAmbience();
+  else startMusic();
   return muted;
 }
 

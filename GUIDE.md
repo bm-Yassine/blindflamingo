@@ -18,7 +18,8 @@ Once every few centuries, the Flamingo reappears on a hidden isle. Whoever seize
 
 ## How to win
 
-- Somewhere out there is the Flamingo, disguised as a quiet island. Find it and it follows you.
+- Somewhere out there is the Flamingo, standing on one quiet island. Land there and you will **see it in the water** — **click it** to take it. It will not come to you.
+- Before you set sail you choose **how the voyage ends**: *Carry it home* (the full hunt) or *First to find it* (whoever touches the bird wins on the spot).
 - The moment it is found, **every other captain's compass burns pink** along the shortest heading to whoever is holding it. You cannot hide. You can only be faster.
 - Carry it to the **home island** to win.
 - Meet the carrier — either way round — and you **duel** for the bird. The winner keeps it; the loser is shoved into their boat and dumped on a neighbouring island.
@@ -76,11 +77,13 @@ The heart of the old realm — whatever the Shattering didn't swallow. Twenty-ni
 ## The isles
 
 - 🏠 **Home** — where the voyage starts and where the Flamingo must be brought.
-- 🌴 **Quiet isles** — nothing but flavor, ferns, and the occasional lie. The Flamingo hides on one of them.
+- 🌴 **Quiet isles** — no event, but never nothing. They whisper: gulls face a heading, reeds lean without wind, the air smells of dawn when you are close. The Flamingo stands on one of them.
+- 🐾 **The hidden animal** — exactly one island on each map has a companion tucked into its artwork. Nobody tells you which. Look at the picture and click it.
 - 🎡 **Villages** — the villagers welcome you with their fortune wheel. Usually generous. Usually.
 - 🏜️ **Wastes** — harsh places with a crueler wheel. The heat shakes items out of bags.
 - ⚓ **Harbours** — three shelves: everyday crates on the pier, one expensive thing behind the counter (not always in stock), and a curio stall selling hats.
 - ⚔️ **War islands** — a duel with the warheads, 8 gold on the line.
+- 🏠 **Home is neutral ground** — everyone casts off from here together, and nobody draws on anybody within sight of the nest. No duels, no pacts, no trouble.
 - 🌀 **Whirlpools** — your next sail goes somewhere random, compass be damned.
 - 🌑 **The Shadow Realm** — the wheel here only knows how to take.
 - 🐧 **Penguin colonies** — visit once and a penguin adopts you; it fishes for you every turn. Come back with your penguin and the colony throws a parade.
@@ -109,7 +112,7 @@ Everyone starts with 12. A generous village pays about 10, the wastes take about
 - 🪤 **Bear Trap** (20g) — the next visitor loses their island event and 8 gold to you.
 - 🎯 **Decoy Flamingo** (26g) — painted driftwood. The next visitor "finds the Flamingo" — for about four seconds.
 
-**🐧 Companions** — permanent; they live on your boat and work every turn
+**🐧 Companions** — permanent; they live on your boat and work every turn. **None of them are for sale**: the penguin adopts you at a colony, and one other is hiding in an island's artwork somewhere on every map.
 
 - 🐧 **Penguin** (free, from a colony or a whistle) — fishes while you sail: +1 gold at the start of each of your turns.
 - 🦜 **Chart Parrot** (38g) — every turn it squawks the name of one island next to you.
@@ -141,4 +144,4 @@ Small mercy, inherited from the original C++ version: every time a segment lands
 
 ---
 
-*Islands, captains, the flamingo and the companions are drawn by the game itself; item and interface icons are from Kenney's [Board Game Icons](https://kenney.nl/assets/board-game-icons) (CC0). Music: "Moonlit Lullaby for the Lost" (CC0, opengameart.org). Sounds are synthesized in the browser.*
+*Islands, captains, the flamingo and the companions are drawn by the game itself; item and interface icons are from Kenney's [Board Game Icons](https://kenney.nl/assets/board-game-icons) (CC0). There is no soundtrack file: the sea, the wind, the gulls and the drifting marimba are all synthesized live in the browser and never repeat.*

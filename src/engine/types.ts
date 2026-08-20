@@ -52,10 +52,46 @@ export interface MapDef {
   flamingoCandidates: string[];
   /** spawn players on random simple islands instead of home */
   randomSpawn?: boolean;
+  /**
+   * The island with something living hidden in its artwork. Look closely at the
+   * scenery, click the animal, keep the animal.
+   */
+  secretIsland: string;
   start: string;
   islands: IslandDef[];
   edges: EdgeDef[];
 }
+
+/**
+ * How a voyage is allowed to end.
+ *  find — the moment somebody picks the Flamingo up, it's over
+ *  home — you still have to carry it back, and everyone else gets a say
+ */
+export type EndMode = 'find' | 'home';
+
+export interface EndModeDef {
+  id: EndMode;
+  name: string;
+  blurb: string;
+  detail: string;
+}
+
+export const END_MODES: EndModeDef[] = [
+  {
+    id: 'home',
+    name: 'Carry it home',
+    blurb: 'The full voyage.',
+    detail:
+      'Finding the bird is only half of it. Every other compass turns pink and points at you, and you still have to get back to the home island with it.',
+  },
+  {
+    id: 'find',
+    name: 'First to find it',
+    blurb: 'Short and sharp.',
+    detail:
+      'Whoever puts a hand on the Flamingo wins on the spot. Good for one quick round, or for players who do not want to be hunted across the sea.',
+  },
+];
 
 export type AbilityKind = 'grip' | 'sense' | 'stormstep' | 'coin';
 

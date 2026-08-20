@@ -1,4 +1,4 @@
-import type { WheelId } from './types';
+import type { EndMode, WheelId } from './types';
 import { CHARACTERS } from '../data/characters';
 import { mapById } from '../data/maps';
 
@@ -85,6 +85,8 @@ export interface PlayerState {
   stormstepArmed: boolean;
   /** the whirlpool grabbed the boat: next sail goes somewhere random */
   teleportNext: boolean;
+  /** the Dawn Compass is awake: your compass points at the bird this turn */
+  compassArmed: boolean;
   hasFlamingo: boolean;
   /** everything worth bragging about on the end screen */
   stats: PlayerStats;
@@ -107,9 +109,20 @@ export interface Hazard {
   owner: number;
 }
 
+/** the animal hidden in one island's artwork, and who spotted it */
+export interface SecretPet {
+  islandId: string;
+  companionId: string;
+  foundBy: number | null;
+}
+
 export interface GameState {
   screen: Screen;
   mapId: string;
+  /** whether finding the bird ends it, or carrying it home does */
+  endMode: EndMode;
+  /** the companion hiding in the scenery somewhere */
+  secretPet: SecretPet;
   /** which island the flamingo hides on (picked at game start) */
   flamingoAt: string;
   flamingoSeized: boolean;
@@ -130,8 +143,13 @@ export interface GameState {
 }
 
 // bumped whenever the shape changes — old saves are dropped rather than migrated
-const SAVE_KEY = 'blindflamingo-save-v4';
-const LEGACY_KEYS = ['blindflamingo-save', 'blindflamingo-save-v2', 'blindflamingo-save-v3'];
+const SAVE_KEY = 'blindflamingo-save-v5';
+const LEGACY_KEYS = [
+  'blindflamingo-save',
+  'blindflamingo-save-v2',
+  'blindflamingo-save-v3',
+  'blindflamingo-save-v4',
+];
 
 export function saveGame(state: GameState): void {
   try {
@@ -156,7 +174,7 @@ export function loadGame(): GameState | null {
       if (!Array.isArray(p.allies)) return null;
       if (!p.stats || !Array.isArray(p.stats.islandsSeen)) return null;
     }
-    if (!state.hazards) return null;
+    if (!state.hazards || !state.secretPet || !state.endMode) return null;
     return state;
   } catch {
     return null;
