@@ -71,8 +71,8 @@ A bard who owes money in every harbour of the Shattered Isles, some of it to peo
 **The Drift** — 12 islands
 When the seas rose, a handful of islands huddled together and simply… drifted. The currents here are young and mostly polite. Old sailors use the Drift to teach their kids the two rules of the archipelago: draw everything, and trust nothing that looks quiet.
 
-**The Shattered Isles** — 29 islands
-The heart of the old realm — whatever the Shattering didn't swallow. Twenty-nine islands, currents that flow one way out of spite, harbours run by fishermen with suspicious accents, arenas, wastes, and a corner of the sea where the light simply gives up. You spawn somewhere random. The Flamingo of Dawn was last seen here. So was everyone who went looking for it. (This map is ported island-by-island from the original C++ version of the game.)
+**The Shattered Isles** — 30 islands
+The heart of the old realm — whatever the Shattering didn't swallow. Thirty islands, currents that flow one way out of spite, harbours run by fishermen with suspicious accents, arenas, wastes, and a corner of the sea where the light simply gives up. Everyone casts off together from the Old Home. The Flamingo of Dawn was last seen here. So was everyone who went looking for it. (This map is ported island-by-island from the original C++ version of the game.)
 
 ## The isles
 
@@ -85,7 +85,12 @@ The heart of the old realm — whatever the Shattering didn't swallow. Twenty-ni
 - ⚔️ **War islands** — a duel with the warheads, 8 gold on the line.
 - 🏠 **Home is neutral ground** — everyone casts off from here together, and nobody draws on anybody within sight of the nest. No duels, no pacts, no trouble.
 - 🌀 **Whirlpools** — your next sail goes somewhere random, compass be damned.
-- 🌑 **The Shadow Realm** — the wheel here only knows how to take.
+- 🌑 **The Shadow Realm** — a pocket of the map with **no current out of it**. Once the dark has you, sailing will not free you: the Realm and its Docks are all you can reach. Three things will:
+  - ride a one-way current **backwards** — Dravos's Storm Step, or a Green Potion
+  - **buy passage** from the shadow fishermen at the Docks (a Ferryman's Token rows you out; they sell nothing else)
+  - **stay put and spin** instead of sailing — the Shadow Wheel's escape gets likelier with every spin you take down there, until the dark loses interest in you
+  The wheel takes far more than it gives, but it does occasionally press coins into your hand — which is the only reason you can afford the ferryman.
+- 🕳️ **Pockets and funnels** — not every island is a crossroads. A **pocket** is reached by one two-way current and has nothing else: you sail in and back out the way you came. A **funnel** is entered by a one-way current with no route back: once in, the only way is onward. The Flamingo can be standing on either kind.
 - 🐧 **Penguin colonies** — visit once and a penguin adopts you; it fishes for you every turn. Come back with your penguin and the colony throws a parade.
 
 Sensing an island's direction (potion or elf ears) tells you its *vibe* — "it sounds lively", "you hear drums" — but the isles are allowed to lie about being quiet.

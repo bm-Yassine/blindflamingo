@@ -17,7 +17,7 @@ export const MAPS: MapDef[] = [
     tricks: [
       'Small and friendly — good first voyage',
       'One desert current only flows south-west',
-      'Something hides in a pocket of the map',
+      'A true dead-end pocket, and a cove you can only leave forwards',
     ],
     flamingoCandidates: ['s2', 's3', 's4'],
     secretIsland: 's1',
@@ -33,7 +33,7 @@ export const MAPS: MapDef[] = [
       { id: 's3', type: 'simple', name: 'Driftwood End', blurb: 'Someone carved "almost there" into a log. Almost where?', seed: 18 },
       { id: 't1', type: 'teleport', name: 'Whirlpool Shoal', blurb: 'OOPS… the current grabs your boat. Next sail goes somewhere random.', seed: 19 },
       { id: 'sh', type: 'shadow', name: 'The Dim', blurb: 'Make yourself at home… you may be here a while.', seed: 20 },
-      { id: 's4', type: 'simple', name: 'The Pocket', blurb: 'A tiny cove the maps forgot. Even the wind whispers here.', seed: 21 },
+      { id: 's4', type: 'simple', name: 'The Pocket', blurb: 'A tiny cove the maps forgot. One way in, and it is also the way out.', seed: 21 },
       { id: 'pg', type: 'penguin', name: 'Penguin Cove', blurb: 'Wait. Those are definitely penguins.', seed: 22 },
     ],
     edges: [
@@ -49,10 +49,13 @@ export const MAPS: MapDef[] = [
       { from: 's3', dir: 'N', to: 's2' },
       { from: 't1', dir: 'E', to: 'sh' },
       { from: 'sh', dir: 'NE', to: 's3' },
-      { from: 's2', dir: 'N', to: 's4', oneWay: true },
-      { from: 's4', dir: 'SW', to: 'v1' },
+      // The Pocket is a true dead end: the current that carries you in is the
+      // only one that carries you out again.
+      { from: 's2', dir: 'N', to: 's4' },
+      // Penguin Cove is a funnel: the current drops you in and the only way on
+      // is forward. You cannot go back the way you came.
       { from: 'd1', dir: 'SE', to: 'pg', oneWay: true },
-      { from: 'pg', dir: 'W', to: 's3' },
+      { from: 'pg', dir: 'W', to: 's3', oneWay: true },
     ],
   },
   {
@@ -61,22 +64,22 @@ export const MAPS: MapDef[] = [
     tagline: 'The archipelago the Flamingo left behind.',
     tricks: [
       'Big. Genuinely confusing. Bring a pencil',
-      'One-way currents everywhere',
+      'One-way currents everywhere, and two islands with a single door',
       'Everyone casts off together from the Old Home',
-      'A shadow realm, four arenas, five harbours',
+      'A shadow realm you cannot simply sail out of',
     ],
-    // i2 is deliberately NOT a candidate: it has a single hidden one-way in and
-    // one out, which on a map you cannot see is a needle, not a challenge.
-    flamingoCandidates: ['i10', 'i12', 'i15', 'i16'],
+    // A deliberate mix of shapes: open islands, i2's one-way funnel (the
+    // original C++ flamingo island) and i30's dead-end pocket.
+    flamingoCandidates: ['i2', 'i10', 'i12', 'i15', 'i16', 'i30'],
     secretIsland: 'i14',
     start: 'i1',
     islands: [
       { id: 'i1', type: 'home', name: 'The Old Home', blurb: 'Go get the best out of your journey!', seed: 31 },
       { id: 'i2', type: 'simple', name: 'A Quiet Island', blurb: 'Suspiciously peaceful out here.', seed: 32 },
       { id: 'i3', type: 'teleport', name: 'The Maelstrom', blurb: 'OOPS… next sail you will end up somewhere random.', seed: 33 },
-      { id: 'i4', type: 'shadow', name: 'Shadow Realm', blurb: 'Make yourself home… you may be stuck here for a while.', seed: 34 },
+      { id: 'i4', type: 'shadow', name: 'Shadow Realm', blurb: 'Make yourself home… you may be stuck here for a while.', seed: 34, sealed: true },
       { id: 'i5', type: 'harbour', name: 'North Harbour', blurb: 'Northern fishermen will sell you anything for gold.', seed: 35 },
-      { id: 'i6', type: 'harbour', name: 'Shadow Docks', blurb: 'The shadow fishermen may find a way home for you.', seed: 36 },
+      { id: 'i6', type: 'harbour', name: 'Shadow Docks', blurb: 'The shadow fishermen may find a way home for you. For a price, and not by boat.', seed: 36, sealed: true },
       { id: 'i7', type: 'harbour', name: 'East Harbour', blurb: 'Eastern fishermen will sell you anything for wódka.', seed: 37 },
       { id: 'i8', type: 'harbour', name: 'West Harbour', blurb: 'Western fishermen will sell you anything for whiskey.', seed: 38 },
       { id: 'i9', type: 'harbour', name: 'South Harbour', blurb: 'Southern fishermen will sell you anything. They look like penguins, tho.', seed: 39 },
@@ -100,6 +103,7 @@ export const MAPS: MapDef[] = [
       { id: 'i27', type: 'war', name: 'Western War Island', blurb: 'Island of wars. YOU BETTER WIN!', seed: 57 },
       { id: 'i28', type: 'war', name: 'Southern Arena', blurb: 'Fight for your life. Or at least for your gold.', seed: 58 },
       { id: 'i29', type: 'war', name: 'Northern Arena', blurb: 'Fight for your life. Or at least for your gold.', seed: 59 },
+      { id: 'i30', type: 'simple', name: 'Hollow Cove', blurb: 'The only current out is the one that brought you in. Take your time.', seed: 60 },
     ],
     // Ported 1:1 from the original C++ map 2.
     edges: [
@@ -148,6 +152,8 @@ export const MAPS: MapDef[] = [
       { from: 'i10', dir: 'E', to: 'i11', oneWay: true },
       { from: 'i10', dir: 'N', to: 'i27' },
       { from: 'i27', dir: 'N', to: 'i21' },
+      // a dead-end pocket hanging off the North Nub: in and back out, nothing else
+      { from: 'i13', dir: 'W', to: 'i30' },
     ],
   },
 ];

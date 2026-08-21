@@ -33,6 +33,13 @@ export interface IslandDef {
   blurb: string;
   /** seed for the procedural island art */
   seed: number;
+  /**
+   * Part of a pocket of the map you cannot sail out of — the Shadow Realm and
+   * its docks. This is deliberate, not a broken graph: you leave by riding a
+   * one-way current backwards (Storm Step, Green Potion), by buying passage
+   * from the shadow fishermen, or by spinning until the dark lets go of you.
+   */
+  sealed?: boolean;
 }
 
 export interface EdgeDef {

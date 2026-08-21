@@ -146,6 +146,7 @@ const ITEM_ICONS: Record<string, IconDef> = {
   // alive, or worn — drawn here
   penguinWhistle: drawn(WHISTLE),
   compass: drawn(COMPASS),
+  ferryToken: k('pouch', '#6b5b95'),
   penguin: drawn(PENGUIN),
   chartParrot: drawn(PARROT),
   luckyCrab: drawn(CRAB),

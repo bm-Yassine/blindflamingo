@@ -26,8 +26,29 @@ html, body {
 body {
   font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
   color: var(--ink);
-  background: linear-gradient(180deg, var(--dawn-1), var(--dawn-2) 60%, var(--sea));
   min-height: 100vh;
+
+  /*
+   * The page is exactly one viewport tall, so on any longer page (the Almanac,
+   * the stories) this gradient tiles — and a tile that starts on dawn and ends
+   * on deep sea leaves a hard line at every seam.
+   *
+   * So the tile is a palindrome: dawn -> sea -> dawn over two screens. Each
+   * repetition is the mirror of the one before it, both ends are the same
+   * colour, and the joins disappear. The first screenful is still exactly the
+   * original sunrise.
+   */
+  background-color: var(--dawn-1);
+  background-image: linear-gradient(
+    180deg,
+    var(--dawn-1) 0%,
+    var(--dawn-2) 30%,
+    var(--sea) 50%,
+    var(--dawn-2) 70%,
+    var(--dawn-1) 100%
+  );
+  background-size: 100% 200vh;
+  background-repeat: repeat-y;
 }
 
 #app { min-height: 100vh; }

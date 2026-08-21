@@ -11,6 +11,8 @@ import { CHARACTERS } from '../src/data/characters';
 import { characterById } from '../src/data/characters';
 import { ITEMS } from '../src/data/items';
 import { ACHIEVEMENTS, earnedBy } from '../src/data/achievements';
+import { SHADOW_SHOP } from '../src/data/items';
+import { WHEELS, SHADOW_ESCAPE_STEP } from '../src/data/wheels';
 
 let failures = 0;
 
@@ -222,6 +224,9 @@ function playGame(mapId: string, playerCount: number, maxTurns: number): Result 
 
     const arrival = game.move(dirs[rnd(dirs.length)]);
     playArrival(game, arrival);
+    // the UI draws the bird whenever it is on this island, no matter how you
+    // got here — including when a wheel threw you at it
+    if (game.flamingoIsHere()) game.takeFlamingo();
     assertInvariants(game, `${mapId} turn ${turns}`);
 
     const owned = p.items.length + p.companions.length + p.cosmetics.length;
@@ -272,13 +277,12 @@ for (const map of MAPS) {
       `${map.id} / ${players}p: ${wins}/${games} finished, avg ${avg} turns (~${Math.round(avg / players)} rounds), ` +
         `winner ends on ${Math.round(totalGold / games)}g, ${(totalBought / games).toFixed(1)} items bought/game`,
     );
-    // The sim walks at random and ignores every hint the game gives, so the big
-    // map with several captains genuinely runs long and lands around 92-95%.
-    // The bar is set below that noise floor: a real break drops it far further.
-    const floor = map.islands.length > 20 && players > 2 ? 0.85 : 0.9;
+    // This used to need a relaxed floor for the big map. It doesn't any more:
+    // once the sealed shadow pair was opened up, every map finishes ~100% even
+    // under completely random play. Keep the bar high so it stays that way.
     check(
-      wins > games * floor,
-      `${map.id}/${players}p: too many unfinished games (${wins}/${games}, floor ${Math.round(floor * 100)}%)`,
+      wins > games * 0.9,
+      `${map.id}/${players}p: too many unfinished games (${wins}/${games})`,
     );
   }
 }
@@ -344,6 +348,106 @@ for (const map of MAPS) {
     'Full Crew unreachable even with three companions',
   );
   console.log(`Full Crew reachable: ${companions.length} companions exist, none for sale`);
+}
+
+// ---------------------------------------------------------------- map shape
+//
+// Dead ends and one-way funnels are deliberate, and so is the sealed Shadow
+// Realm: no current sails out of it. That is the point of the place. What must
+// hold is that "sealed" never means "stuck forever" — the dark has to stay
+// escapable by riding a one-way current backwards, by buying passage, and by
+// spinning until it lets go. Everything NOT flagged sealed must still be able
+// to sail home normally.
+{
+  for (const map of MAPS) {
+    const probe = Game.newGame(map.id, [{ name: 'S', characterId: 'kaelen' }]);
+    const reach = (from: string, reverseOneWays = false): Set<string> => {
+      const seen = new Set([from]);
+      const q = [from];
+      while (q.length > 0) {
+        for (const e of probe.exits(q.shift()!, reverseOneWays)) {
+          if (!seen.has(e.to)) {
+            seen.add(e.to);
+            q.push(e.to);
+          }
+        }
+      }
+      return seen;
+    };
+
+    const fromStart = reach(map.start);
+    const sealed = map.islands.filter((i) => i.sealed);
+
+    for (const isle of map.islands) {
+      check(probe.exits(isle.id).length > 0, `${map.id}: ${isle.id} has no way out at all`);
+      check(fromStart.has(isle.id), `${map.id}: ${isle.id} is unreachable from the start`);
+      if (!isle.sealed) {
+        check(
+          reach(isle.id).has(map.start),
+          `${map.id}: ${isle.id} is stranded — you can never sail home from there`,
+        );
+      }
+    }
+
+    // the dark: sealed to ordinary sailing, but never a dead end
+    for (const isle of sealed) {
+      check(
+        !reach(isle.id).has(map.start),
+        `${map.id}: ${isle.id} is flagged sealed but you can just sail out of it`,
+      );
+      check(
+        reach(isle.id, true).has(map.start),
+        `${map.id}: ${isle.id} is sealed with NO way out — Storm Step cannot even break it`,
+      );
+    }
+
+    if (sealed.length > 0) {
+      // the wheel has to be able to throw you out, and the odds must climb
+      const escape = WHEELS.shadow.segments.find((s) => s.id === 'escape');
+      check(escape !== undefined, `${map.id}: the Shadow Wheel has no escape segment`);
+      check(SHADOW_ESCAPE_STEP > 0, 'the escape odds do not climb with repeated spins');
+      // and the fishermen have to sell a way out
+      const sells = SHADOW_SHOP.filter((id) => ITEMS[id] !== undefined);
+      check(sells.length > 0, `${map.id}: the shadow docks sell nothing`);
+      check(
+        SHADOW_SHOP.includes('ferryToken') || SHADOW_SHOP.includes('greenPotion'),
+        `${map.id}: the shadow docks sell no way out`,
+      );
+    }
+
+    for (const c of map.flamingoCandidates) {
+      check(fromStart.has(c), `${map.id}: flamingo candidate ${c} is unreachable`);
+      check(reach(c).has(map.start), `${map.id}: cannot carry the bird home from ${c}`);
+      check(!map.islands.find((i) => i.id === c)!.sealed, `${map.id}: the bird is sealed in the dark at ${c}`);
+    }
+
+    console.log(
+      `${map.id}: ${map.islands.length} islands · ${sealed.length} sealed (escapable, not stranded)` +
+        ` · candidates: ${map.flamingoCandidates.join(', ')}`,
+    );
+  }
+}
+
+// the dark must actually let go: a stranded captain who keeps spinning gets out
+{
+  const trials = 400;
+  let escaped = 0;
+  let totalSpins = 0;
+  for (let i = 0; i < trials; i++) {
+    const game = Game.newGame('shattered', [{ name: 'Lost', characterId: 'lysandra' }]);
+    const dark = game.mapDef.islands.find((isle) => isle.sealed && isle.type === 'shadow')!;
+    game.player.islandId = dark.id;
+    let spins = 0;
+    while (spins < 40) {
+      spins++;
+      game.shadowSpin();
+      if (!game.island(game.player.islandId).sealed) { escaped++; totalSpins += spins; break; }
+    }
+  }
+  console.log(
+    `the dark lets go: ${escaped}/${trials} escaped by spinning, average ${(totalSpins / Math.max(1, escaped)).toFixed(1)} spins`,
+  );
+  check(escaped === trials, `${trials - escaped} captains were still stuck in the dark after 40 spins`);
 }
 
 // directionToward sanity: feather from home on drift should point E (only exit)

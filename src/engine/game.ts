@@ -19,10 +19,11 @@ import {
   SHOP_CRATES,
   SHOP_CURIOS,
   SHOP_DEEP_SHELF,
+  SHADOW_SHOP,
   WHEEL_GIFT_POOL,
   LETTERS,
 } from '../data/items';
-import { WHEELS, REPEAT_PENALTY } from '../data/wheels';
+import { WHEELS, REPEAT_PENALTY, SHADOW_ESCAPE_STEP } from '../data/wheels';
 
 export type { Rps, DuelMove, DuelGameId } from './types';
 
@@ -41,6 +42,8 @@ export interface PlayerSnapshot {
   companions: string[];
   islandId: string;
   hasFlamingo: boolean;
+  /** whether the bird had been claimed at all when this was taken */
+  flamingoSeized: boolean;
 }
 
 export interface SpinRecord {
@@ -100,6 +103,8 @@ export interface Encounter {
 }
 
 export interface ShopStock {
+  /** the shadow fishermen, who sell passage and nothing else */
+  shadow?: boolean;
   /** everyday gear on the pier */
   crates: string[];
   /** the one expensive thing behind the counter (not always there) */
@@ -300,6 +305,7 @@ export class Game {
       stormstepArmed: false,
       teleportNext: false,
       compassArmed: false,
+      shadowSpins: 0,
       hasFlamingo: false,
       stats: emptyStats(),
       wheelHits: mkWheelHits(),
@@ -367,6 +373,7 @@ export class Game {
       companions: [...p.companions],
       islandId: p.islandId,
       hasFlamingo: p.hasFlamingo,
+      flamingoSeized: this.state.flamingoSeized,
     };
   }
 
@@ -443,6 +450,9 @@ export class Game {
     p.islandId = islandId;
     if (!p.stats.islandsSeen.includes(islandId)) p.stats.islandsSeen.push(islandId);
     const island = this.island(islandId);
+    // out of the dark and back into the world: the tally starts again if you
+    // are ever unlucky enough to be dragged down here twice
+    if (!island.sealed) p.shadowSpins = 0;
 
     const arrival: Arrival = {
       island,
@@ -563,9 +573,13 @@ export class Game {
         return arrival;
       }
 
-      // just two captains and an island. Sort each other out first; the island
+      // Just two captains and an island. Sort each other out first; the island
       // itself waits its turn and is resolved by resumeArrival().
-      if (here.length > 0) {
+      //
+      // Unless the bird is standing right there unclaimed — then nobody is in
+      // the mood for diplomacy. Whoever's turn it is reaches for it, and the
+      // other captain gets their answer next turn, as a duel.
+      if (here.length > 0 && !arrival.flamingoHere) {
         const other = this.rng.pick(here);
         const allied = p.allies.includes(other.id);
         arrival.encounter = {
@@ -797,6 +811,15 @@ export class Game {
     if (island.type === 'war' && !arrival.duel) {
       arrival.duel = this.makeDuel('war', null, 'The warheads circle you, fists out.');
     }
+
+    // the currents can also dump you straight onto the bird
+    if (!this.state.flamingoSeized && p.islandId === this.state.flamingoAt) {
+      arrival.flamingoHere = true;
+      arrival.postNotes.push(
+        'The water spits you out somewhere pink and very quiet. Something tall is standing in the shallows,',
+        'looking at you as though you are late.',
+      );
+    }
   }
 
   private spinOnce(wheelId: WheelId): SpinRecord {
@@ -804,14 +827,19 @@ export class Game {
     const wheel = WHEELS[wheelId];
     const hits = p.wheelHits[wheelId];
 
-    const weights = wheel.segments.map((s) =>
-      Math.max(1, s.weight - (hits[s.id] ?? 0) * REPEAT_PENALTY),
-    );
+    const weights = wheel.segments.map((s) => {
+      // The dark is a pocket of the map with no current out of it, so the
+      // Shadow Wheel is the escape hatch: every spin you take down here makes
+      // the door likelier to open. Sooner or later it gets bored of you.
+      if (s.id === 'escape') return s.weight + p.shadowSpins * SHADOW_ESCAPE_STEP;
+      return Math.max(1, s.weight - (hits[s.id] ?? 0) * REPEAT_PENALTY);
+    });
     const idx = this.rng.weighted(weights);
     const segment = wheel.segments[idx];
     hits[segment.id] = (hits[segment.id] ?? 0) + 1;
 
     p.stats.spins++;
+    if (wheelId === 'shadow') p.shadowSpins++;
     const before = this.snapshot(p);
     const notes = this.applySegment(segment.id);
     const after = this.snapshot(p);
@@ -898,6 +926,27 @@ export class Game {
         this.log(`${p.name} washed up back at the start.`);
         break;
       }
+      case 'escape': {
+        const pool = this.map.islands.filter((i) => !i.sealed && i.type !== 'teleport');
+        if (pool.length > 0) {
+          p.islandId = this.rng.pick(pool).id;
+          p.shadowSpins = 0;
+          notes.push(
+            'Something in the dark loses interest in you. A seam of grey light opens, the water tilts,',
+            'and you are somewhere else entirely. You do not look back.',
+          );
+          this.log(`${p.name} slipped out of the Shadow Realm.`);
+        }
+        break;
+      }
+      case 'shadowCoin': {
+        this.giveGold(p, 6);
+        notes.push(
+          '+6 gold. Something cold presses coins into your hand and does not explain why.',
+          'The shadow fishermen take coins. That is the only reason this is happening.',
+        );
+        break;
+      }
       case 'nothing': notes.push('Nothing happens. Probably.'); break;
       case 'spinGood': notes.push('The wheel points at… another wheel.'); break;
       case 'spinBad': notes.push('The wheel points at… another wheel.'); break;
@@ -910,6 +959,12 @@ export class Game {
   respinLast(lastSpins: SpinRecord[]): Arrival | null {
     const p = this.player;
     if (p.abilityCooldown > 0 || lastSpins.length === 0) return null;
+
+    // The coin renegotiates what the WHEEL did, not what you did. If the bird
+    // has been picked up since the spin — a current can drop you straight onto
+    // it — rewinding would un-find the Flamingo and leave it claimed by nobody.
+    // Fate does not get to take that back.
+    if (this.state.flamingoSeized !== lastSpins[0].before.flamingoSeized) return null;
 
     // rewind to the state before the very first spin of the chain
     const start = lastSpins[0].before;
@@ -1457,6 +1512,12 @@ export class Game {
   // ------------------------------------------------------------- shop
 
   private shopStock(): ShopStock {
+    // no current sails out of the dark, so the shadow fishermen sell the only
+    // two things worth having down here: a ride, or the nerve to ride a one-way
+    // current backwards under your own sail
+    if (this.currentIsland.sealed) {
+      return { shadow: true, crates: [...SHADOW_SHOP], deepShelf: null, curios: [] };
+    }
     const pool = [...SHOP_CRATES];
     const crates: string[] = [];
     while (crates.length < 3 && pool.length > 0) {
@@ -1549,6 +1610,21 @@ export class Game {
         p.extraTurns++;
         notes.push('Cold and electric. You feel like sailing twice today.');
         break;
+      case 'ferryToken': {
+        const pool = this.map.islands.filter((i) => !i.sealed && i.type !== 'teleport');
+        if (pool.length === 0) {
+          notes.push('Nobody comes. You are holding a coin in the dark.');
+          break;
+        }
+        p.islandId = this.rng.pick(pool).id;
+        p.shadowSpins = 0;
+        notes.push(
+          'A long boat comes out of the murk without a sound. Nobody on it looks at you.',
+          'You hand over the token, and some time later the water is a normal colour again.',
+        );
+        this.log(`${p.name} bought passage out of the dark.`);
+        break;
+      }
       case 'compass': {
         p.compassArmed = true;
         const target = this.state.flamingoSeized

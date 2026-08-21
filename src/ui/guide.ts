@@ -25,7 +25,7 @@ const MAP_STORIES: Record<string, string> = {
   drift:
     'When the seas rose, a handful of islands huddled together and simply… drifted. The currents here are young and mostly polite. Old sailors use the Drift to teach their kids the two rules of the archipelago: draw everything, and trust nothing that looks quiet.',
   shattered:
-    'The heart of the old realm — whatever the Shattering didn’t swallow. Twenty-nine islands, currents that flow one way out of spite, harbours run by fishermen with suspicious accents, arenas, wastes, and a corner of the sea where the light simply gives up. The Flamingo of Dawn was last seen here. So was everyone who went looking for it.',
+    'The heart of the old realm — whatever the Shattering didn’t swallow. Thirty islands, currents that flow one way out of spite, harbours run by fishermen with suspicious accents, arenas, wastes, and a corner of the sea where the light simply gives up. The Flamingo of Dawn was last seen here. So was everyone who went looking for it.',
 };
 
 const ISLAND_TYPES: [string, string, string][] = [
@@ -36,7 +36,7 @@ const ISLAND_TYPES: [string, string, string][] = [
   ['⚓ Harbours', 'harbour', 'Fishermen sell potions, traps, feathers and whistles for gold. Prices non-negotiable, fish smell free.'],
   ['⚔️ War islands', 'war', `The warheads challenge every visitor to a duel, ${WAR_STAKES} gold on the line. They take it very seriously and they are very bad at it.`],
   ['🌀 Whirlpools', 'teleport', 'The current grabs your boat: your next sail goes somewhere random, compass be damned.'],
-  ['🌑 The Shadow Realm', 'shadow', 'The wheel here only knows how to take. Getting pulled in is easy; leaving requires finding the exits in the dark.'],
+  ['🌑 The Shadow Realm', 'shadow', 'A pocket of the map with no current out of it. Once the dark has you, sailing will not free you — the Realm and its Docks are all you can reach. Three things will: riding a one-way current backwards (Storm Step, or a Green Potion), buying passage from the shadow fishermen at the Docks, or spinning the Shadow Wheel until the dark loses interest — and it gets likelier every single spin. The wheel takes far more than it gives, but it does sometimes press coins into your hand, which is the only reason you can afford the ferryman.'],
   ['🐧 Penguin colonies', 'penguin', 'They were penguins after all. Visit once and one adopts you — it fishes for you every turn. Come back with your penguin and the colony throws a parade.'],
 ];
 
@@ -160,6 +160,14 @@ export function guideScreen(onBack: () => void): HTMLElement {
           <ul class="guide-isles">
             ${ISLAND_TYPES.map(([title, , text]) => `<li><b>${title}</b> — ${esc(text)}</li>`).join('')}
           </ul>
+          <p>The <b>Shadow Realm</b> is the one place you cannot sail out of at all — that is
+          deliberate, and it is why you may stay put and spin instead of sailing. Every spin down
+          there makes the way out likelier.</p>
+          <p>Not every island is a crossroads. Some have a <b>single door</b>: a
+          <b>pocket</b> is reached by one two-way current and has nothing else, so you sail in and
+          must back out the way you came — and a <b>funnel</b> is entered by a one-way current with
+          no route back, so once you are in, the only way is onward. The Flamingo can be standing on
+          either kind. Draw them carefully.</p>
           <p>Two things are worth clicking rather than reading: the <b>Flamingo</b> itself, standing in
           the shallows of its island, and the <b>animal hidden in one island's artwork</b> on every map.
           Companions are never sold — they are found by whoever actually looks at the picture.</p>

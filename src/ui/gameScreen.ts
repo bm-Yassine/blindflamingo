@@ -764,13 +764,17 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     };
 
     const render = (): string => `
-      <h3>🐟 Harbour</h3>
+      <h3>${stock.shadow ? '🌑 Shadow Docks' : '🐟 Harbour'}</h3>
       <p class="soft">${esc(game.island(shownIslandId).blurb)}</p>
-      ${shelf('Crates on the pier', stock.crates, 'everyday gear')}
+      ${
+        stock.shadow
+          ? shelf('Passage out', stock.crates, 'no current sails out of here — this is the only way')
+          : shelf('Crates on the pier', stock.crates, 'everyday gear')
+      }
       ${stock.deepShelf ? shelf('Behind the counter', [stock.deepShelf], 'they only unlock this for serious captains') : ''}
       ${shelf('Curio stall', stock.curios, 'no use whatsoever')}
       <p class="gold-line">${uiIcon('gold', 18)} you have ${game.player.gold} gold</p>
-      <button class="btn" data-act="leave">Leave the harbour</button>
+      <button class="btn" data-act="leave">${stock.shadow ? 'Back into the dark' : 'Leave the harbour'}</button>
     `;
 
     const card = showOverlay(render(), 'shop-card');
@@ -941,6 +945,12 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     const { notes, reveals, shared } = game.useItem(itemId, dir);
     syncView();
     update();
+    // some items move you — the ferryman's token rows you clean out of the dark
+    if (game.player.islandId !== shownIslandId) {
+      sfx.sail();
+      await showIsland(game.player.islandId, null);
+      update();
+    }
     if (reveals.length > 0) await playReveals(reveals, 'The mist thins…');
     await playSharedSights(shared);
     for (const note of notes) await feed(note, 'note');

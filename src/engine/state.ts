@@ -87,6 +87,8 @@ export interface PlayerState {
   teleportNext: boolean;
   /** the Dawn Compass is awake: your compass points at the bird this turn */
   compassArmed: boolean;
+  /** consecutive spins taken in the dark — the way out gets likelier each time */
+  shadowSpins: number;
   hasFlamingo: boolean;
   /** everything worth bragging about on the end screen */
   stats: PlayerStats;
@@ -143,12 +145,13 @@ export interface GameState {
 }
 
 // bumped whenever the shape changes — old saves are dropped rather than migrated
-const SAVE_KEY = 'blindflamingo-save-v5';
+const SAVE_KEY = 'blindflamingo-save-v6';
 const LEGACY_KEYS = [
   'blindflamingo-save',
   'blindflamingo-save-v2',
   'blindflamingo-save-v3',
   'blindflamingo-save-v4',
+  'blindflamingo-save-v5',
 ];
 
 export function saveGame(state: GameState): void {

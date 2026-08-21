@@ -103,6 +103,17 @@ export const ITEMS: Record<string, ItemDef> = {
     kind: 'consumable',
     tier: 3,
   },
+  // ------------------------------------------- sold only in the dark
+  ferryToken: {
+    id: 'ferryToken',
+    name: "Ferryman's Token",
+    description: 'The shadow fishermen will row you out of the dark. They will not say where to.',
+    price: 14,
+    emoji: '\u{1FA99}',
+    kind: 'consumable',
+    tier: 0,
+  },
+
   // ------------------------------------------- companions: found, never sold
   chartParrot: {
     id: 'chartParrot',
@@ -222,6 +233,14 @@ export const SHOP_CRATES = [
  * Companions are deliberately absent — you find those, you don't buy them.
  */
 export const SHOP_DEEP_SHELF = byTier(3, ['consumable']);
+
+/**
+ * The Shadow Docks stock exactly one thing: a way out. No current sails out of
+ * the dark, so the fishermen sell passage — the token rows you somewhere, and
+ * the green potion lets you ride a one-way current backwards under your own
+ * sail. Everything else they have, you cannot afford and would not want.
+ */
+export const SHADOW_SHOP = ['ferryToken', 'greenPotion'];
 
 /** the curio stall next door: hats for captains with more gold than sense */
 export const SHOP_CURIOS = Object.values(ITEMS)

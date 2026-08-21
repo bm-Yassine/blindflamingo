@@ -14,6 +14,12 @@ import type { WheelDef } from '../engine/types';
 
 export const REPEAT_PENALTY = 4;
 
+/**
+ * How much likelier the Shadow Wheel's escape segment gets with every spin you
+ * take in the dark. The dark gets bored of you eventually.
+ */
+export const SHADOW_ESCAPE_STEP = 12;
+
 export const WHEELS: Record<string, WheelDef> = {
   good: {
     id: 'good',
@@ -45,10 +51,17 @@ export const WHEELS: Record<string, WheelDef> = {
       { id: 'spinGood', label: 'Good wheel', color: '#a0d8b3', weight: 3 },
     ],
   },
+  // The Shadow Wheel is the way out of a pocket of the map you cannot sail out
+  // of, so it carries two segments the others don't: `escape`, whose weight
+  // climbs every time you spin here (see SHADOW_ESCAPE_STEP), and a rare payout
+  // so a stranded captain can eventually afford passage from the shadow
+  // fishermen. It stays firmly a losing wheel either way.
   shadow: {
     id: 'shadow',
     name: 'Shadow Wheel',
     segments: [
+      { id: 'escape', label: 'A door opens', color: '#9d8fd4', weight: 5 },
+      { id: 'shadowCoin', label: '+6 gold', color: '#8a7db8', weight: 8 },
       { id: 'lose4', label: '−4 gold', color: '#605380', weight: 9 },
       { id: 'lose8', label: '−8 gold', color: '#4e4266', weight: 13 },
       { id: 'lose12', label: '−12 gold', color: '#443a59', weight: 13 },

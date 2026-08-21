@@ -25,14 +25,14 @@ Open the URL and:
 
 ## What's inside
 
-- **2 maps** — *The Drift* (small, friendly) and *The Shattered Isles* (29 islands, one-way currents, random spawns — ported from the original C++ version of this game)
+- **2 maps** — *The Drift* (small, friendly) and *The Shattered Isles* (30 islands, one-way currents, dead-end pockets and one-way funnels — ported from the original C++ version of this game)
 - **4 captains** — Kaelen, Lysandra, Dravos and Myrrha (you don't type a name; you *become* one of them), each with a unique ability and their own reason for chasing the bird
 - **3 fortune wheels** (good / bad / shadow) with diminishing repeat-probabilities, so fate doesn't stutter — and the reward only lands once you've watched the wheel stop and taken it
 - **3 duel games** — rock–paper–scissors, closest-guess-the-tide, and a push-your-luck dive — played hot-seat, both captains choosing behind a curtain
 - **Meet a rival and choose**: challenge them (loser pays gold, or an item if they're broke — nobody moves) or offer a **pact**, where every item either of you uses works for both, neither can be caught in the other's traps, and gold changes hands freely. Only one of you can carry the bird home, though
 - **A tight gold economy**: harbours stock three shelves (everyday crates, one expensive thing behind the counter, and a curio stall of hats), and almost nothing is an impulse buy
 - Potions, a spyglass, a compass feather, bear traps, decoy flamingos, a barnacle shield, and **companions** — a penguin that fishes for you, a parrot that names your neighbours, a crab that halves your losses, a cat that eats traps
-- Whirlpools, a shadow realm, penguin colonies and old letters
+- Whirlpools, penguin colonies and old letters — and a **shadow realm you cannot sail out of**, escapable only by riding a current backwards, buying passage from the shadow fishermen, or spinning until the dark lets go
 - **The bird is visible where it stands** — land on its island and you see it in the shallows; click it to take it. Quiet islands whisper hints toward it, and a Dawn Compass lights your compass for a turn
 - **Companions are found, not bought** — one island on every map hides an animal in its artwork; spot it, click it, keep it
 - **Two ways to end a voyage**, chosen at setup: carry the bird home, or win the moment you touch it
