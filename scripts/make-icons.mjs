@@ -16,6 +16,13 @@ function flamingo(x, y, s) {
   </g>`;
 }
 
+// How big the bird sits in the frame. At a browser-tab 16x16 the whole icon is
+// the size of a word, so the flamingo is zoomed in until it fills most of the
+// height — enough to still read as a flamingo rather than a pink smudge. The
+// maskable variant stays smaller because circular masks crop the corners.
+const CONTENT_SCALE = 4.7;
+const MASKABLE_SCALE = 3.7;
+
 // scale controls how much padding around the bird; maskable icons need more
 function scene(scale) {
   const feetY = 260 + 40 * scale;
@@ -27,7 +34,7 @@ function scene(scale) {
       </linearGradient>
     </defs>
     <rect width="512" height="512" fill="url(#sky)"/>
-    <circle cx="368" cy="150" r="56" fill="#ffedb8" opacity="0.9"/>
+    <circle cx="410" cy="104" r="52" fill="#ffedb8" opacity="0.9"/>
     <ellipse cx="256" cy="${feetY + 6}" rx="${70 * scale / 3.6}" ry="14" fill="#7fb3d5" opacity="0.55"/>
     ${flamingo(x, feetY, scale)}
   </svg>`;
@@ -36,8 +43,8 @@ function scene(scale) {
 const outDir = new URL('../public/', import.meta.url);
 await mkdir(outDir, { recursive: true });
 
-const content = Buffer.from(scene(3.6));
-const maskable = Buffer.from(scene(2.9)); // extra safe-zone padding for circular masks
+const content = Buffer.from(scene(CONTENT_SCALE));
+const maskable = Buffer.from(scene(MASKABLE_SCALE)); // extra safe-zone padding for circular masks
 
 async function png(svg, size, name) {
   const buf = await sharp(svg).resize(size, size).png().toBuffer();
@@ -51,6 +58,6 @@ await png(maskable, 512, 'pwa-maskable-512x512.png');
 await png(content, 180, 'apple-touch-icon-180.png');
 
 // a crisp SVG favicon too
-await writeFile(new URL('favicon.svg', outDir), scene(3.6));
+await writeFile(new URL('favicon.svg', outDir), scene(CONTENT_SCALE));
 console.log('  wrote public/favicon.svg');
 console.log('icons done.');
