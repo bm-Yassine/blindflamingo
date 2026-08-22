@@ -7,6 +7,7 @@ import { gameScreen } from './ui/gameScreen';
 import { gameoverScreen } from './ui/gameover';
 import { guideScreen } from './ui/guide';
 import { startMusic } from './ui/sound';
+import { syncBackdrop, watchBackdrop } from './ui/backdrop';
 
 const app = document.getElementById('app')!;
 
@@ -17,6 +18,9 @@ let game: Game | null = null;
 function show(node: HTMLElement): void {
   app.innerHTML = '';
   app.appendChild(node);
+  // every screen is a different height, so the sky's overscroll colour has to
+  // be recomputed for the new page length
+  syncBackdrop();
 }
 
 function toMenu(): void {
@@ -65,4 +69,5 @@ function toGameOver(): void {
   );
 }
 
+watchBackdrop(app);
 toMenu();

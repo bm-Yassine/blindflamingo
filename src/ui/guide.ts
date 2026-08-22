@@ -11,6 +11,65 @@ import { BRAWL_STAKES, WAR_STAKES } from '../engine/game';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { WHITEBOARD_NAME } from './menu';
 
+/**
+ * Everything the Almanac says about a specific map is derived from that map's
+ * own data, so a new map describes itself the moment it is added — how many
+ * islands, where everyone starts, how many currents run one way, whether it
+ * has a corner you cannot sail out of.
+ */
+function mapFacts(m: (typeof MAPS)[number]): string[] {
+  const isle = (id: string) => m.islands.find((i) => i.id === id);
+  const oneWays = m.edges.filter((e) => e.oneWay).length;
+  const sealed = m.islands.filter((i) => i.sealed);
+
+  // islands with a single way in: a pocket you back out of, or a one-way funnel
+  const singleDoor = m.islands.filter((i) => {
+    const ways = m.edges.filter((e) => e.to === i.id || (e.from === i.id && !e.oneWay));
+    return ways.length === 1 && i.id !== m.start;
+  });
+
+  const counts = new Map<string, number>();
+  for (const i of m.islands) counts.set(i.type, (counts.get(i.type) ?? 0) + 1);
+  const named: [string, string][] = [
+    ['village', 'village'], ['desert', 'waste'], ['harbour', 'harbour'],
+    ['war', 'arena'], ['teleport', 'whirlpool'], ['shadow', 'shadow realm'],
+    ['penguin', 'penguin colony'],
+  ];
+  const makeup = named
+    .filter(([k]) => counts.get(k))
+    .map(([k, label]) => {
+      const n = counts.get(k)!;
+      return `${n} ${label}${n === 1 ? '' : label.endsWith('y') ? 'y' : 's'}`.replace('colonys', 'colonies');
+    })
+    .join(', ');
+
+  const facts = [
+    `<b>${m.islands.length} islands</b> — ${makeup}`,
+    m.randomSpawn
+      ? 'Everyone <b>wakes up somewhere different</b>; you do not start together.'
+      : `Everyone casts off together from <b>${esc(isle(m.start)?.name ?? 'the start')}</b>.`,
+    `<b>${oneWays} one-way currents</b> — sail them and you cannot come back the same way.`,
+    `The Flamingo could be standing on any of <b>${m.flamingoCandidates.length}</b> islands.`,
+  ];
+
+  if (singleDoor.length > 0) {
+    facts.push(
+      `<b>${singleDoor.length} island${singleDoor.length === 1 ? ' has' : 's have'} a single door</b> — ` +
+        singleDoor.map((i) => esc(i.name)).join(', ') +
+        '. Either you back out the way you came, or the current only lets you go onward.',
+    );
+  }
+  if (sealed.length > 0) {
+    facts.push(
+      `<b>${esc(sealed[0].name)}</b> and its docks cannot be sailed out of at all. ` +
+        'You leave by riding a current backwards, buying passage, or spinning until the dark lets go.',
+    );
+  } else if (counts.get('shadow')) {
+    facts.push('Its shadow realm is grim, but you <b>can</b> simply sail back out of it.');
+  }
+  return facts;
+}
+
 const ITEM_GROUPS: [string, ItemKind[], string][] = [
   ['🎒 Carried', ['consumable', 'lore'], 'used once, from your bag'],
   ['🪤 Left behind', ['placeable'], 'dropped on an island for whoever comes next'],
@@ -36,7 +95,7 @@ const ISLAND_TYPES: [string, string, string][] = [
   ['⚓ Harbours', 'harbour', 'Fishermen sell potions, traps, feathers and whistles for gold. Prices non-negotiable, fish smell free.'],
   ['⚔️ War islands', 'war', `The warheads challenge every visitor to a duel, ${WAR_STAKES} gold on the line. They take it very seriously and they are very bad at it.`],
   ['🌀 Whirlpools', 'teleport', 'The current grabs your boat: your next sail goes somewhere random, compass be damned.'],
-  ['🌑 The Shadow Realm', 'shadow', 'A pocket of the map with no current out of it. Once the dark has you, sailing will not free you — the Realm and its Docks are all you can reach. Three things will: riding a one-way current backwards (Storm Step, or a Green Potion), buying passage from the shadow fishermen at the Docks, or spinning the Shadow Wheel until the dark loses interest — and it gets likelier every single spin. The wheel takes far more than it gives, but it does sometimes press coins into your hand, which is the only reason you can afford the ferryman.'],
+  ['🌑 The Shadow Realm', 'shadow', 'A wheel that only knows how to take. On some maps you can simply sail back out; on others the Realm and its Docks are sealed and no current runs out at all — check the map. When it is sealed you leave one of three ways: ride a one-way current backwards (Storm Step, or a Green Potion), buy passage from the shadow fishermen at the Docks, or stay put and spin, which gets likelier to throw you out every single time.'],
   ['🐧 Penguin colonies', 'penguin', 'They were penguins after all. Visit once and one adopts you — it fishes for you every turn. Come back with your penguin and the colony throws a parade.'],
 ];
 
@@ -74,6 +133,8 @@ export function guideScreen(onBack: () => void): HTMLElement {
             <li>Watch other captains' turns — what happens to them is free information for your map.</li>
             <li>One computer runs the game; pass the helm between turns. The game saves itself, so you
               can stop and continue another evening.</li>
+            <li>Where you start, how the islands sit and what each stretch of sea is hiding is
+              <b>different on every map</b> — see <i>The waters</i> below before you pick one.</li>
           </ul>
         </section>
 
@@ -145,12 +206,15 @@ export function guideScreen(onBack: () => void): HTMLElement {
 
         <section class="guide-card">
           <h3>The waters</h3>
+          <p class="soft">Each map is its own puzzle: a different shape, a different number of
+          one-way currents, a different place to cast off from, and its own quirks. Everything below
+          is read straight from the map itself.</p>
           ${MAPS.map(
             (m) => `
             <div class="guide-map">
-              <b>${esc(m.name)}</b> <small>${m.islands.length} islands</small>
+              <b>${esc(m.name)}</b> <small>${esc(m.tagline)}</small>
               <p class="story">${esc(MAP_STORIES[m.id] ?? m.tagline)}</p>
-              <ul>${m.tricks.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+              <ul>${mapFacts(m).map((f) => `<li>${f}</li>`).join('')}</ul>
             </div>`,
           ).join('')}
         </section>

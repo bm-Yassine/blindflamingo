@@ -27,45 +27,35 @@ body {
   font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
   color: var(--ink);
   min-height: 100vh;
-  /*
-   * Both ends of the page gradient are dawn (see #app), so painting the same
-   * colour underneath means the rubber-band overscroll on phones blends into
-   * it instead of slamming into a hard line.
-   */
-  background-color: var(--dawn-1);
-}
 
-/*
- * The page gradient.
- *
- * It lives on #app rather than on body, and spans the document exactly once,
- * because of two things phones do that desktops don't:
- *
- *  - they rubber-band past the end of the document, and paint that overscroll
- *    strip with background-color. A tiled gradient ends wherever the content
- *    happens to end — 53% through a tile, say, which is deep sea blue — and
- *    then the strip below it is flat dawn orange. That is the cut.
- *  - 100vh changes when the URL bar hides, which resizes a vh-based tile
- *    mid-scroll and shifts the whole thing under your finger.
- *
- * One palindrome stretched over the whole document solves both: dawn at the
- * top, sea in the middle, dawn again at the bottom. Every edge of the document
- * is dawn, which is exactly what body paints behind it, so there is nothing to
- * cut against — and there is no vh anywhere for the URL bar to disturb.
- */
-#app {
-  min-height: 100vh;
+  /*
+   * The sky. First screenful is dawn at the top, sea at the bottom; keep
+   * scrolling and it reverses, over and over, because the tile is a palindrome
+   * two screens tall (dawn -> sea -> dawn) and every join lands on the same
+   * colour.
+   *
+   * background-color is the one thing this file cannot get right on its own.
+   * Phones rubber-band past the end of the document and paint that strip with
+   * background-color, and the document ends wherever the content happens to
+   * end — usually mid-gradient. A fixed colour there is a hard line. So
+   * backdrop.ts measures where the page actually stops, works out the sky
+   * colour at that exact point, and sets background-color to match. The value
+   * below is only the pre-script fallback.
+   */
+  background-color: var(--sea);
   background-image: linear-gradient(
     180deg,
     var(--dawn-1) 0%,
-    var(--dawn-2) 26%,
+    var(--dawn-2) 30%,
     var(--sea) 50%,
-    var(--dawn-2) 74%,
+    var(--dawn-2) 70%,
     var(--dawn-1) 100%
   );
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
+  background-size: 100% 200vh;
+  background-repeat: repeat-y;
 }
+
+#app { min-height: 100vh; }
 
 h1, h2, h3 { font-weight: 700; margin: 0.2em 0; }
 p { margin: 0.4em 0; }

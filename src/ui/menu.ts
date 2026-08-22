@@ -17,26 +17,21 @@ export interface MenuActions {
 
 const HOW_TO_PLAY = `
   <h3>How to play</h3>
-  <p>Somewhere in the archipelago hides the <b>Flamingo of Dawn</b>. Find it, seize it,
-  and carry it home — if your friends let you.</p>
+  <p>Somewhere out there stands the <b>Flamingo of Dawn</b>. Find it, take it,
+  and get it home before anyone takes it off you.</p>
   <ul>
-    <li><b>You cannot see the map.</b> Ever. That's the game. Each player should open
-      <b>${esc(WHITEBOARD_NAME)}</b> on their phone and draw their own map as they sail.</li>
-    <li>On your turn: check your bag, maybe use an item or your ability, then pick a
-      compass direction and sail.</li>
-    <li>Every island does something — fortune wheels, shops, duels, whirlpools,
-      a shadow realm. Some currents only flow one way.</li>
-    <li>Gold is tight. Harbours sell potions, traps, companions and very silly hats,
-      and none of it is cheap.</li>
-    <li>Land where another captain is standing and you pick: <b>challenge</b> them
-      (the loser pays gold, or an item, and nobody moves) or <b>come in peace</b> and
-      offer a <b>pact</b> — shared item effects, safe traps, an open purse.</li>
-    <li>The moment someone finds the Flamingo, <b>every other compass burns pink</b>
-      toward them. Catch them and duel — the winner keeps the bird, the loser is
-      shoved onto a neighbouring island.</li>
-    <li>Carry the Flamingo to the <b>home island</b> to win.</li>
+    <li><b>You never see the map.</b> That is the whole game — draw your own as you sail.</li>
+    <li>On your turn, pick a compass direction and sail. Every island does something
+      when you land.</li>
+    <li>Land on the Flamingo's island and you will <b>see it standing there</b>.
+      <b>Click it</b> to take it.</li>
+    <li>Once someone has it, <b>every other compass points at them</b>. Catch them
+      and you duel for the bird.</li>
+    <li>Meet another captain anywhere else and you choose: <b>fight</b> them, or
+      <b>make a pact</b>.</li>
   </ul>
-  <p class="soft">1 player works too — it's just you, the isles, and a very judgmental bird.</p>
+  <p class="soft">That is enough to start. Everything else — items, wheels, duels,
+  the dark — is in the 📖 Almanac, and the game explains things as they happen.</p>
 `;
 
 export function menuScreen(actions: MenuActions): HTMLElement {
@@ -60,9 +55,9 @@ export function menuScreen(actions: MenuActions): HTMLElement {
       <div class="phones-card">
         <div class="qr-box"><canvas id="qr"></canvas></div>
         <div>
-          <b>Captains, grab your phones</b>
-          <p>Scan to open your whiteboard on <b>${esc(WHITEBOARD_NAME)}</b> —
-          draw your map, note what the isles did to you. The game will never show you the map.</p>
+          <b>Captains, grab your phones — or a piece of paper</b>
+          <p>You are going to draw the map yourself. Scan for a whiteboard on
+          <b>${esc(WHITEBOARD_NAME)}</b>, or just use a pen. The game will never show you the map.</p>
         </div>
       </div>
       <button class="btn tiny mute" data-act="mute">${isMuted() ? '🔇' : '🔊'}</button>
