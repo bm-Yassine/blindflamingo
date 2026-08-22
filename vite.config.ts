@@ -19,9 +19,19 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'any',
         categories: ['games'],
+        // Every icon is full-bleed (the sky gradient runs to all four edges).
+        // The maskable pair matters: without a maskable at the size Android
+        // wants, it takes an "any" icon, shrinks it and centres it on a white
+        // plate — which shows up as a white border round the installed icon.
         icons: [
-          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          {
+            src: 'pwa-maskable-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
           {
             src: 'pwa-maskable-512x512.png',
             sizes: '512x512',

@@ -20,12 +20,12 @@ function flamingo(x, y, s) {
 // the size of a word, so the flamingo is zoomed in until it fills most of the
 // height — enough to still read as a flamingo rather than a pink smudge. The
 // maskable variant stays smaller because circular masks crop the corners.
-const CONTENT_SCALE = 4.7;
-const MASKABLE_SCALE = 3.7;
+const CONTENT_SCALE = 5.6;
+const MASKABLE_SCALE = 3.8;
 
 // scale controls how much padding around the bird; maskable icons need more
 function scene(scale) {
-  const feetY = 260 + 40 * scale;
+  const feetY = 252 + 40 * scale;
   const x = 256 - 7 * scale;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
     <defs>
@@ -34,7 +34,7 @@ function scene(scale) {
       </linearGradient>
     </defs>
     <rect width="512" height="512" fill="url(#sky)"/>
-    <circle cx="410" cy="104" r="52" fill="#ffedb8" opacity="0.9"/>
+    <circle cx="96" cy="88" r="46" fill="#ffedb8" opacity="0.9"/>
     <ellipse cx="256" cy="${feetY + 6}" rx="${70 * scale / 3.6}" ry="14" fill="#7fb3d5" opacity="0.55"/>
     ${flamingo(x, feetY, scale)}
   </svg>`;
@@ -54,6 +54,10 @@ async function png(svg, size, name) {
 
 await png(content, 192, 'pwa-192x192.png');
 await png(content, 512, 'pwa-512x512.png');
+// Android needs a maskable icon at the density it actually wants. With only a
+// 512 available it falls back to the "any" icon and draws it shrunk on a white
+// plate — that is the white border round the installed app icon.
+await png(maskable, 192, 'pwa-maskable-192x192.png');
 await png(maskable, 512, 'pwa-maskable-512x512.png');
 await png(content, 180, 'apple-touch-icon-180.png');
 

@@ -27,31 +27,45 @@ body {
   font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
   color: var(--ink);
   min-height: 100vh;
-
   /*
-   * The page is exactly one viewport tall, so on any longer page (the Almanac,
-   * the stories) this gradient tiles — and a tile that starts on dawn and ends
-   * on deep sea leaves a hard line at every seam.
-   *
-   * So the tile is a palindrome: dawn -> sea -> dawn over two screens. Each
-   * repetition is the mirror of the one before it, both ends are the same
-   * colour, and the joins disappear. The first screenful is still exactly the
-   * original sunrise.
+   * Both ends of the page gradient are dawn (see #app), so painting the same
+   * colour underneath means the rubber-band overscroll on phones blends into
+   * it instead of slamming into a hard line.
    */
   background-color: var(--dawn-1);
+}
+
+/*
+ * The page gradient.
+ *
+ * It lives on #app rather than on body, and spans the document exactly once,
+ * because of two things phones do that desktops don't:
+ *
+ *  - they rubber-band past the end of the document, and paint that overscroll
+ *    strip with background-color. A tiled gradient ends wherever the content
+ *    happens to end — 53% through a tile, say, which is deep sea blue — and
+ *    then the strip below it is flat dawn orange. That is the cut.
+ *  - 100vh changes when the URL bar hides, which resizes a vh-based tile
+ *    mid-scroll and shifts the whole thing under your finger.
+ *
+ * One palindrome stretched over the whole document solves both: dawn at the
+ * top, sea in the middle, dawn again at the bottom. Every edge of the document
+ * is dawn, which is exactly what body paints behind it, so there is nothing to
+ * cut against — and there is no vh anywhere for the URL bar to disturb.
+ */
+#app {
+  min-height: 100vh;
   background-image: linear-gradient(
     180deg,
     var(--dawn-1) 0%,
-    var(--dawn-2) 30%,
+    var(--dawn-2) 26%,
     var(--sea) 50%,
-    var(--dawn-2) 70%,
+    var(--dawn-2) 74%,
     var(--dawn-1) 100%
   );
-  background-size: 100% 200vh;
-  background-repeat: repeat-y;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
 }
-
-#app { min-height: 100vh; }
 
 h1, h2, h3 { font-weight: 700; margin: 0.2em 0; }
 p { margin: 0.4em 0; }
@@ -217,7 +231,8 @@ p { margin: 0.4em 0; }
 .menu-waves .w3 { animation-duration: 15s; opacity: 0.25; top: 12px; }
 @keyframes drift { from { background-position-x: 0; } to { background-position-x: 34px; } }
 
-.title { font-size: 3.2rem; letter-spacing: 1px; margin-top: 8px; }
+/* fluid so it cannot spill off a narrow phone and force sideways scrolling */
+.title { font-size: clamp(2rem, 10.5vw, 3.2rem); letter-spacing: 1px; margin-top: 8px; }
 .title span { color: var(--pink-deep); }
 .tagline { font-style: italic; opacity: 0.75; margin-bottom: 18px; }
 
