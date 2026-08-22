@@ -8,7 +8,17 @@
     <!-- matches the top of the sky, so the status bar blends into the page -->
     <meta name="theme-color" content="#ffd9a0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
+    <!--
+      One apple-touch-icon with no size makes iOS scale it down and mat it on a
+      white tile, so the artwork's square corners show inside iOS's rounded one.
+      Declaring every size it asks for lets it use the art edge to edge and
+      apply its own mask. precomposed is the old opt-out of Apple's gloss.
+    -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png" />
+    <link rel="apple-touch-icon" sizes="167x167" href="/apple-touch-icon-167.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/apple-touch-icon-152.png" />
+    <link rel="apple-touch-icon" sizes="120x120" href="/apple-touch-icon-120.png" />
+    <link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="BlindFlamingo" />

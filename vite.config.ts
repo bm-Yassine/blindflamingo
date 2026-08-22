@@ -8,7 +8,13 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon-180.png'],
+      includeAssets: [
+        'favicon.svg',
+        'apple-touch-icon-120.png',
+        'apple-touch-icon-152.png',
+        'apple-touch-icon-167.png',
+        'apple-touch-icon-180.png',
+      ],
       manifest: {
         name: 'BlindFlamingo',
         short_name: 'BlindFlamingo',

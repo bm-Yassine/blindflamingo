@@ -16,27 +16,41 @@ function flamingo(x, y, s) {
   </g>`;
 }
 
-// How big the bird sits in the frame. At a browser-tab 16x16 the whole icon is
-// the size of a word, so the flamingo is zoomed in until it fills most of the
-// height — enough to still read as a flamingo rather than a pink smudge. The
-// maskable variant stays smaller because circular masks crop the corners.
-const CONTENT_SCALE = 5.6;
+// How big the bird sits in the frame.
+//
+// The whole canvas is background, edge to edge and then some: the sky rect is
+// drawn well outside the viewBox so that however a platform crops, rounds or
+// resamples the icon, every last pixel it lands on is sky. Nothing can reveal
+// a transparent or white sliver at an edge.
+//
+// The bird is then centred and pushed close to the ceiling. Corner rounding
+// only eats the corners, and the corners here are pure sky, so the bird can
+// safely fill nearly the whole height.
+const CONTENT_SCALE = 5.85;
 const MASKABLE_SCALE = 3.8;
 
-// scale controls how much padding around the bird; maskable icons need more
+/** the bird's own extents, in the units the flamingo path is drawn in */
+const BIRD_ABOVE_FEET = 81; // head top to feet
+const BIRD_LEFT = 14; // wing tip, left of the feet
+const BIRD_RIGHT = 38; // beak tip, right of the feet
+const POND = 20; // the little pool under the feet, in px, scale-independent
+
 function scene(scale) {
-  const feetY = 252 + 40 * scale;
-  const x = 256 - 7 * scale;
+  const birdPx = BIRD_ABOVE_FEET * scale;
+  const top = (512 - (birdPx + POND)) / 2;
+  const feetY = top + birdPx;
+  // centre the bird's own bounding box, not its feet
+  const x = 256 - ((BIRD_RIGHT - BIRD_LEFT) / 2) * scale;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
     <defs>
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#ffd9a0"/><stop offset="1" stop-color="#ffb0c8"/>
       </linearGradient>
     </defs>
-    <rect width="512" height="512" fill="url(#sky)"/>
-    <circle cx="96" cy="88" r="46" fill="#ffedb8" opacity="0.9"/>
-    <ellipse cx="256" cy="${feetY + 6}" rx="${70 * scale / 3.6}" ry="14" fill="#7fb3d5" opacity="0.55"/>
-    ${flamingo(x, feetY, scale)}
+    <rect x="-96" y="-96" width="704" height="704" fill="url(#sky)"/>
+    <circle cx="88" cy="80" r="44" fill="#ffedb8" opacity="0.9"/>
+    <ellipse cx="256" cy="${(feetY + 6).toFixed(1)}" rx="${(70 * scale / 3.6).toFixed(1)}" ry="14" fill="#7fb3d5" opacity="0.55"/>
+    ${flamingo(x.toFixed(1), feetY.toFixed(1), scale)}
   </svg>`;
 }
 
@@ -59,7 +73,13 @@ await png(content, 512, 'pwa-512x512.png');
 // plate — that is the white border round the installed app icon.
 await png(maskable, 192, 'pwa-maskable-192x192.png');
 await png(maskable, 512, 'pwa-maskable-512x512.png');
-await png(content, 180, 'apple-touch-icon-180.png');
+// iOS picks the apple-touch-icon whose size matches the device. Give it a
+// single unsized one and it scales that down and mats it on a white tile —
+// which is the white edge, and why the artwork's square corners show through
+// instead of iOS's own rounded mask.
+for (const size of [120, 152, 167, 180]) {
+  await png(content, size, `apple-touch-icon-${size}.png`);
+}
 
 // a crisp SVG favicon too
 await writeFile(new URL('favicon.svg', outDir), scene(CONTENT_SCALE));
