@@ -1,111 +1,86 @@
 // The sky behind everything.
 //
-// The gradient itself is CSS (see body in style.css): a palindrome tile two
-// screens tall, so the first screenful reads dawn-at-the-top, sea-at-the-bottom
-// and it reverses every screen as you scroll.
+// The shape we want: dawn at the top of the first screen, sea at the bottom of
+// it, and the whole thing reversing over and over as you scroll.
 //
-// What CSS cannot do is the very bottom of the page. Phones rubber-band past
-// the end of the document and paint that strip with `background-color`, and a
-// document ends wherever its content happens to end — almost never on a tile
-// boundary. Pick any fixed colour for it and you get a hard line: the page
-// finishes on, say, deep sea blue and the strip below it is dawn orange.
+// The hard part is not the gradient, it is the strips of canvas *outside* the
+// document. Phones rubber-band past both ends and paint those strips with
+// `background-color` — a single colour, used at the top and the bottom alike.
+// So whatever we do, the page has to begin and end on the same colour, or one
+// of the two edges will show a hard line. The top one is the worse of the two:
+// it sits behind the clock and the battery and is on screen the whole time.
 //
-// So we measure. Work out how far through the tile the document actually ends,
-// sample the gradient at exactly that point, and paint the overscroll strip
-// that colour. The seam stops existing because both sides are the same colour.
+// So the gradient is fitted to the document rather than tiled blindly: a whole
+// number of dawn-to-sea-to-dawn cycles, sized so that one half-cycle is about
+// one screen. The page then starts on dawn and ends on dawn, and a single
+// background-color matches both edges.
+//
+// The one exception is a page too short to scroll — the menu. There is no
+// scrolling to reverse, so it gets a single half-cycle (dawn straight down to
+// sea) and keeps the look it is supposed to have.
 
-/** the palindrome, as stop position (0-1) and colour, matching style.css */
-const STOPS: [number, string][] = [
-  [0, '--dawn-1'],
-  [0.3, '--dawn-2'],
-  [0.5, '--sea'],
-  [0.7, '--dawn-2'],
-  [1, '--dawn-1'],
-];
+const CYCLE = ['--dawn-1', '--dawn-2', '--sea', '--dawn-2'] as const;
 
-type Rgb = [number, number, number];
-
-function readVar(name: string): Rgb {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const hex = raw.replace('#', '');
-  const full = hex.length === 3 ? hex.replace(/./g, (c) => c + c) : hex;
-  return [
-    parseInt(full.slice(0, 2), 16),
-    parseInt(full.slice(2, 4), 16),
-    parseInt(full.slice(4, 6), 16),
-  ];
+function readVar(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-function mix(a: Rgb, b: Rgb, t: number): Rgb {
-  return [
-    Math.round(a[0] + (b[0] - a[0]) * t),
-    Math.round(a[1] + (b[1] - a[1]) * t),
-    Math.round(a[2] + (b[2] - a[2]) * t),
-  ];
-}
-
-/** the sky colour at a given fraction through one tile */
-function skyAt(fraction: number): Rgb {
-  const f = ((fraction % 1) + 1) % 1;
-  for (let i = 0; i < STOPS.length - 1; i++) {
-    const [p0, c0] = STOPS[i];
-    const [p1, c1] = STOPS[i + 1];
-    if (f >= p0 && f <= p1) {
-      const t = p1 === p0 ? 0 : (f - p0) / (p1 - p0);
-      return mix(readVar(c0), readVar(c1), t);
-    }
-  }
-  return readVar('--dawn-1');
+function documentHeight(): number {
+  return Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
 }
 
 /**
- * The tile is `200vh`. Read it back from the browser rather than guessing, so
- * this always agrees with the stylesheet even on phones, where a vh is not the
- * same thing as the visible viewport.
+ * How many full dawn->sea->dawn cycles to lay over the page.
+ *
+ * A half-cycle should read as roughly one screenful, so the first thing you see
+ * is dawn overhead and sea at your feet. Rounding to a whole number is what
+ * makes the page end on dawn, the same colour it starts on.
  */
-function tileHeight(): number {
-  const size = getComputedStyle(document.body).backgroundSize.split(' ')[1];
-  const px = parseFloat(size);
-  return Number.isFinite(px) && px > 0 ? px : window.innerHeight * 2;
+function cyclesFor(docHeight: number, viewport: number): number {
+  if (docHeight <= viewport + 4) return 0.5; // does not scroll: dawn down to sea
+  return Math.max(1, Math.round(docHeight / (viewport * 2)));
+}
+
+/** the gradient itself, as a css value */
+function skyGradient(cycles: number): string {
+  const steps = Math.round(cycles * 4);
+  const stops: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const pct = (i / steps) * 100;
+    stops.push(`${readVar(CYCLE[i % CYCLE.length])} ${pct.toFixed(3)}%`);
+  }
+  return `linear-gradient(180deg, ${stops.join(', ')})`;
 }
 
 let pending = 0;
 
 /**
- * Match the overscroll strip to wherever the page actually ends.
+ * Re-fit the sky to whatever the page is now.
  *
- * Deliberately a timer and not requestAnimationFrame: rAF is paused entirely
- * in a background tab, so a page opened in one would sit on the fallback
- * colour until you looked at it.
+ * Deliberately a timer and not requestAnimationFrame: rAF is paused outright in
+ * a background tab, so a page opened in one would sit on the fallback colours
+ * until you happened to look at it.
  */
 export function syncBackdrop(): void {
   clearTimeout(pending);
   pending = window.setTimeout(() => {
-    document.body.style.backgroundColor = overscrollColour();
-  }, 0);
-}
+    const app = document.getElementById('app');
+    if (!app) return;
 
-/**
- * What the strip past the end of the page should be painted.
- *
- * The game screen paints its own colour — the sky over whatever island you are
- * standing on — so it wins: overscrolling there should look like more of that
- * island, not like the menu's sunrise. Everywhere else the sky gradient shows
- * through, so we sample it at whatever point the document happens to stop.
- */
-function overscrollColour(): string {
-  const screen = document.querySelector('#app > .screen');
-  if (screen) {
-    const own = getComputedStyle(screen).backgroundColor;
-    const transparent = own === 'rgba(0, 0, 0, 0)' || own === 'transparent';
-    if (!transparent) return own;
-  }
-  const docHeight = Math.max(
-    document.documentElement.scrollHeight,
-    document.body.scrollHeight,
-  );
-  const [r, g, b] = skyAt(docHeight / tileHeight());
-  return `rgb(${r}, ${g}, ${b})`;
+    const viewport = window.innerHeight;
+    const cycles = cyclesFor(documentHeight(), viewport);
+    app.style.backgroundImage = skyGradient(cycles);
+    app.style.backgroundSize = '100% 100%';
+    app.style.backgroundRepeat = 'no-repeat';
+
+    // The strips above and below the document. The game screen paints its own
+    // sky — whatever island you are standing on — so that wins there; anywhere
+    // else the page starts and ends on dawn, so dawn is what belongs outside it.
+    const screen = document.querySelector('#app > .screen');
+    const own = screen ? getComputedStyle(screen).backgroundColor : '';
+    const opaque = own && own !== 'rgba(0, 0, 0, 0)' && own !== 'transparent';
+    document.body.style.backgroundColor = opaque ? own : readVar('--dawn-1');
+  }, 0);
 }
 
 /** keep it in step with anything that changes the page height */

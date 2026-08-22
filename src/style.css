@@ -29,33 +29,31 @@ body {
   min-height: 100vh;
 
   /*
-   * The sky. First screenful is dawn at the top, sea at the bottom; keep
-   * scrolling and it reverses, over and over, because the tile is a palindrome
-   * two screens tall (dawn -> sea -> dawn) and every join lands on the same
-   * colour.
-   *
-   * background-color is the one thing this file cannot get right on its own.
-   * Phones rubber-band past the end of the document and paint that strip with
-   * background-color, and the document ends wherever the content happens to
-   * end — usually mid-gradient. A fixed colour there is a hard line. So
-   * backdrop.ts measures where the page actually stops, works out the sky
-   * colour at that exact point, and sets background-color to match. The value
-   * below is only the pre-script fallback.
+   * This is the colour of the strips of canvas outside the document — the one
+   * behind the clock and the battery at the top, and the one you rubber-band
+   * into at the bottom. It is a single colour for both ends, which is why
+   * backdrop.ts fits the sky so the page starts and ends on dawn. It also
+   * overrides this to the island's own sky while you are on the game screen.
    */
-  background-color: var(--sea);
+  background-color: var(--dawn-1);
+}
+
+/*
+ * The sky. The real gradient is fitted to the page height by backdrop.ts —
+ * see the note there for why. This is the no-script fallback: dawn overhead,
+ * sea underfoot.
+ */
+#app {
+  min-height: 100vh;
   background-image: linear-gradient(
     180deg,
     var(--dawn-1) 0%,
-    var(--dawn-2) 30%,
-    var(--sea) 50%,
-    var(--dawn-2) 70%,
-    var(--dawn-1) 100%
+    var(--dawn-2) 50%,
+    var(--sea) 100%
   );
-  background-size: 100% 200vh;
-  background-repeat: repeat-y;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
 }
-
-#app { min-height: 100vh; }
 
 h1, h2, h3 { font-weight: 700; margin: 0.2em 0; }
 p { margin: 0.4em 0; }

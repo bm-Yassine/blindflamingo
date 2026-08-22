@@ -14,7 +14,8 @@ export default defineConfig({
         short_name: 'BlindFlamingo',
         description:
           'A chill turn-based island crawler where the map lives only in your head.',
-        theme_color: '#ffb0c8',
+        // the top of the sky, so the installed app's status bar blends in
+        theme_color: '#ffd9a0',
         background_color: '#ffd9a0',
         display: 'standalone',
         orientation: 'any',

@@ -45,7 +45,7 @@ export function menuScreen(actions: MenuActions): HTMLElement {
         <div class="menu-waves"><div class="w w1"></div><div class="w w2"></div><div class="w w3"></div></div>
       </div>
       <h1 class="title">Blind<span>Flamingo</span></h1>
-      <p class="tagline">The isles are shattered. The map is in your head.</p>
+      <p class="tagline">The isles are shattered. The map is not what you think.</p>
       <div class="menu-buttons">
         <button class="btn big" data-act="new">New Voyage</button>
         ${hasSave ? '<button class="btn big ghost" data-act="continue">Continue Voyage</button>' : ''}
@@ -55,9 +55,7 @@ export function menuScreen(actions: MenuActions): HTMLElement {
       <div class="phones-card">
         <div class="qr-box"><canvas id="qr"></canvas></div>
         <div>
-          <b>Captains, grab your phones — or a piece of paper</b>
-          <p>You are going to draw the map yourself. Scan for a whiteboard on
-          <b>${esc(WHITEBOARD_NAME)}</b>, or just use a pen. The game will never show you the map.</p>
+          <b>Captains, grab your phones!</b>
         </div>
       </div>
       <button class="btn tiny mute" data-act="mute">${isMuted() ? '🔇' : '🔊'}</button>

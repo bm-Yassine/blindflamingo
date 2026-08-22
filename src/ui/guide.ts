@@ -293,7 +293,7 @@ export function guideScreen(onBack: () => void): HTMLElement {
           on you again. Fate doesn't stutter here.</p>
         </section>
 
-        <p class="center soft">Islands, captains and companions: drawn by the game itself. Item icons: Kenney’s “Board Game Icons” (CC0, kenney.nl). Sound: there is no soundtrack file — the shoreline is synthesized live in your browser, wave by wave, and never repeats.</p>
+        <p class="center soft">Islands, captains and companions: drawn by the game itself. Item icons: Kenney’s “Board Game Icons” (CC0, kenney.nl). Sound synthesized by me.</p>
       </div>
     </div>
   `);
