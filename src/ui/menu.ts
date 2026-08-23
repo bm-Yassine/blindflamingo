@@ -56,6 +56,9 @@ export function menuScreen(actions: MenuActions): HTMLElement {
         <div class="qr-box"><canvas id="qr"></canvas></div>
         <div>
           <b>Captains, grab your phones!</b>
+          <p>You are going to draw the map yourself. Scan for a whiteboard on
+          <b>${esc(WHITEBOARD_NAME)}</b>, or just use a pen and paper. The game will
+          never show you the map.</p>
         </div>
       </div>
       <button class="btn tiny mute" data-act="mute">${isMuted() ? '🔇' : '🔊'}</button>

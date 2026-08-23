@@ -69,17 +69,18 @@ export function syncBackdrop(): void {
 
     const viewport = window.innerHeight;
     const cycles = cyclesFor(documentHeight(), viewport);
-    app.style.backgroundImage = skyGradient(cycles);
+    const cap = readVar('--sky-cap');
+    const fade = readVar('--sky-cap-fade') || '64px';
+
+    // Two soft caps over the sky, one at each end, so the page melts into the
+    // colour of the strip outside it instead of meeting it at a hard line.
+    app.style.backgroundImage = [
+      `linear-gradient(to bottom, ${cap}, transparent ${fade})`,
+      `linear-gradient(to top, ${cap}, transparent ${fade})`,
+      skyGradient(cycles),
+    ].join(', ');
     app.style.backgroundSize = '100% 100%';
     app.style.backgroundRepeat = 'no-repeat';
-
-    // The strips above and below the document. The game screen paints its own
-    // sky — whatever island you are standing on — so that wins there; anywhere
-    // else the page starts and ends on dawn, so dawn is what belongs outside it.
-    const screen = document.querySelector('#app > .screen');
-    const own = screen ? getComputedStyle(screen).backgroundColor : '';
-    const opaque = own && own !== 'rgba(0, 0, 0, 0)' && own !== 'transparent';
-    document.body.style.backgroundColor = opaque ? own : readVar('--dawn-1');
   }, 0);
 }
 
