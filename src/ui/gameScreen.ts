@@ -985,8 +985,8 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     const redo = game.respinLast(lastSpins);
     if (redo) {
       clearFeed();
-      // rewind what the player could already see, then re-run the reveal
-      const start = lastSpins[0].before;
+      // rewind only as far as the wheel being re-spun, then re-run the reveal
+      const start = lastSpins[lastSpins.length - 1].before;
       await applySnapshot(start);
       await feed('The coin spins… fate blinks.', 'note');
       for (const spin of redo.spins) await playSpin(spin);

@@ -450,6 +450,47 @@ for (const map of MAPS) {
   check(escaped === trials, `${trials - escaped} captains were still stuck in the dark after 40 spins`);
 }
 
+// The Lucky Coin argues with the last wheel only. A wheel can hand you along to
+// another wheel, so one turn can be a whole chain; re-spinning the first one
+// would undo results the player has already watched land.
+{
+  const game = Game.newGame('drift', [{ name: 'M', characterId: 'myrrha' }]);
+  const p = game.player;
+  p.abilityCooldown = 0;
+  p.gold = 999;
+
+  const snap = (gold: number) => ({
+    gold,
+    items: [] as string[],
+    companions: [] as string[],
+    islandId: p.islandId,
+    hasFlamingo: false,
+    flamingoSeized: game.state.flamingoSeized,
+  });
+
+  // a two-link chain: the good wheel sent them to the bad wheel
+  const chain = [
+    { wheel: 'good' as const, segmentId: 'spinBad', label: 'Other wheel', notes: [], before: snap(100), after: snap(100) },
+    { wheel: 'bad' as const, segmentId: 'lose18', label: '−18 gold', notes: [], before: snap(50), after: snap(32) },
+  ];
+
+  const redo = game.respinLast(chain);
+  check(redo !== null, 'the coin refused a perfectly good chain');
+  if (redo) {
+    check(
+      redo.spins[0].wheel === 'bad',
+      `the coin re-spun the ${redo.spins[0].wheel} wheel; it should argue with the last one (bad)`,
+    );
+    check(
+      redo.spins[0].before.gold === 50,
+      `the coin rewound to ${redo.spins[0].before.gold} gold; it should rewind only to the last spin (50), not the top of the chain (100)`,
+    );
+    console.log(
+      `Lucky Coin re-spins the last wheel only: rewound to ${redo.spins[0].before.gold}g and re-spun the ${redo.spins[0].wheel} wheel`,
+    );
+  }
+}
+
 // directionToward sanity: feather from home on drift should point E (only exit)
 {
   const game = Game.newGame('drift', [{ name: 'T', characterId: 'kaelen' }]);

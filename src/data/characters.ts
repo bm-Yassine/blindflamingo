@@ -68,7 +68,7 @@ export const CHARACTERS: CharacterDef[] = [
     ability: {
       name: 'Lucky Coin',
       description:
-        'Fate can be renegotiated. Re-spin the wheel you just spun and keep the new result.',
+        'Fate can be renegotiated. Re-spin the last wheel that landed on you — just that one, even if it handed you along a chain — and keep the new result.',
       kind: 'coin',
       cooldown: 4,
     },

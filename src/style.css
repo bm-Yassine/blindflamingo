@@ -275,8 +275,21 @@ p { margin: 0.4em 0; }
 /* ------------------------------------------------ setup */
 
 .setup-inner { width: min(860px, 100%); }
-.setup-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.setup-nav h2 { font-size: 1.5rem; }
+.setup-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-bottom: 14px;
+}
+/*
+ * The heading is the flexible one, not the button. The Almanac's title is much
+ * longer than the setup steps', and on a narrow phone the row squeezed the back
+ * button until "‹ Menu" broke onto two lines under its own arrow.
+ */
+.setup-nav .btn { white-space: nowrap; flex-shrink: 0; }
+.setup-nav h2 {
+  font-size: clamp(1.05rem, 4.6vw, 1.5rem);
+  min-width: 0;
+  text-align: center;
+}
 
 .count-row { display: flex; gap: 12px; justify-content: center; margin: 18px 0; }
 .count-btn {
@@ -800,7 +813,6 @@ p { margin: 0.4em 0; }
 
 .pickup-flamingo { animation: pickup-breathe 3s ease-in-out infinite; }
 @keyframes pickup-breathe { 0%, 100% { rotate: -1deg; } 50% { rotate: 1.5deg; } }
-.pickup-halo { animation: pulse 2.4s ease-in-out infinite; }
 
 /* the pet is meant to be spotted, not handed to you: it only stirs now and then */
 .pickup-pet { animation: pet-stir 7s ease-in-out infinite; }
@@ -836,5 +848,5 @@ p { margin: 0.4em 0; }
 .end-mode p { font-size: 0.85em; opacity: 0.8; margin: 6px 0 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pickup-flamingo, .pickup-pet, .pickup-halo, .pet-art { animation: none !important; }
+  .pickup-flamingo, .pickup-pet, .pet-art { animation: none !important; }
 }

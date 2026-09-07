@@ -955,19 +955,27 @@ export class Game {
     return notes;
   }
 
-  /** Myrrha's Lucky Coin: undo the last spin chain and spin that wheel again */
+  /**
+   * Myrrha's Lucky Coin: re-spin the LAST wheel only.
+   *
+   * A wheel can hand you to another wheel, so one turn may be a whole chain.
+   * The coin argues with the wheel that actually landed on you — the one whose
+   * result you are looking at — and leaves the rest of the chain standing.
+   */
   respinLast(lastSpins: SpinRecord[]): Arrival | null {
     const p = this.player;
     if (p.abilityCooldown > 0 || lastSpins.length === 0) return null;
+
+    const last = lastSpins[lastSpins.length - 1];
 
     // The coin renegotiates what the WHEEL did, not what you did. If the bird
     // has been picked up since the spin — a current can drop you straight onto
     // it — rewinding would un-find the Flamingo and leave it claimed by nobody.
     // Fate does not get to take that back.
-    if (this.state.flamingoSeized !== lastSpins[0].before.flamingoSeized) return null;
+    if (this.state.flamingoSeized !== last.before.flamingoSeized) return null;
 
-    // rewind to the state before the very first spin of the chain
-    const start = lastSpins[0].before;
+    // rewind only that last spin, not the whole chain that led to it
+    const start = last.before;
     p.gold = start.gold;
     p.items = [...start.items];
     p.companions = [...start.companions];
@@ -993,7 +1001,7 @@ export class Game {
       decoy: false,
       won: false,
     };
-    this.runSpins(arrivalLike, lastSpins[0].wheel);
+    this.runSpins(arrivalLike, last.wheel);
     this.postSpinCheck(arrivalLike);
     if (arrivalLike.duel) this.state.phase = 'event';
     this.persist();

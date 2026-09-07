@@ -650,13 +650,12 @@ export function islandSVG(island: IslandDef, opts: IslandArtOptions = {}): strin
        </g>`
     : '';
 
-  // the bird, standing in the shallows and refusing to come to you
+  // The bird, standing in the shallows and refusing to come to you. No marker
+  // around it on purpose — it is just there, shifting its weight, and noticing
+  // it is the whole point.
   const flamingo = opts.flamingo
     ? `<g class="pickup pickup-flamingo" data-pickup="flamingo" tabindex="0" role="button"
-         aria-label="Take the Flamingo of Dawn">
-         <ellipse cx="${(cxIsle + 48).toFixed(0)}" cy="118" rx="30" ry="36" fill="#ff8fb3" opacity="0.2" class="pickup-halo"/>
-         ${flamingoFigure(cxIsle + 40, 150, 0.78)}
-       </g>`
+         aria-label="Take the Flamingo of Dawn">${flamingoFigure(cxIsle + 40, 150, 0.78)}</g>`
     : '';
 
   // and something alive tucked into the scenery, for whoever looks properly
