@@ -183,6 +183,8 @@ p { margin: 0.4em 0; }
 @keyframes wisp { 0%, 100% { translate: 0 0; opacity: 0.8; } 50% { translate: 10px -12px; opacity: 0.35; } }
 
 .sparkle { animation: pulse 2.2s ease-in-out infinite; }
+/* the vent's glow, the chambers' hum, and whatever is lighting the deep */
+.pulse { animation: pulse 3.6s ease-in-out infinite; transform-box: fill-box; }
 .shimmer { animation: shimmer 3.4s ease-in-out infinite; transform-box: fill-box; }
 @keyframes shimmer { 0%, 100% { opacity: 0.15; translate: 0 0; } 50% { opacity: 0.6; translate: 3px -2px; } }
 
@@ -208,7 +210,7 @@ p { margin: 0.4em 0; }
 @media (prefers-reduced-motion: reduce) {
   .sway, .wave, .cloud-a, .cloud-b, .cloud-c, .smoke, .spin-slow, .spin-med, .spin-fast,
   .spin-slow-rev, .spin-sign, .flag-wave, .torch, .lantern, .drumstick, .blink, .wisp,
-  .sparkle, .shimmer, .fly-slow, .fly-slower, .moored, .hammock, .waddle, .flamingo-fig,
+  .sparkle, .pulse, .shimmer, .fly-slow, .fly-slower, .moored, .hammock, .waddle, .flamingo-fig,
   .cursed-arm, .spark, .leaf-swirl, .coin-spin {
     animation: none !important;
   }
@@ -336,6 +338,22 @@ p { margin: 0.4em 0; }
 .char-card .ability .cd { display: block; opacity: 0.55; font-size: 0.9em; }
 .char-card .story { font-size: 0.8em; opacity: 0.75; text-align: left; }
 .char-card .taken-by { font-weight: 700; color: var(--pink-deep); }
+.guide-char .map-locked { margin: 2px 0 0; font-size: 0.78em; }
+
+/* home ports: same cards, fewer of them, no portrait */
+.port-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.port-card {
+  font-family: inherit; text-align: center; color: var(--ink);
+  padding: 12px; background: var(--paper);
+  border: 2.5px solid var(--ink); border-radius: var(--radius);
+  cursor: pointer; box-shadow: 0 3px 0 var(--ink);
+  transition: transform 0.1s ease;
+}
+.port-card:hover:not(:disabled) { transform: translateY(-3px); }
+.port-card.taken { opacity: 0.55; }
+.port-card h3 { margin: 0 0 4px; }
+.port-card .story { font-size: 0.8em; opacity: 0.75; text-align: left; }
+.port-card .taken-by { font-weight: 700; color: var(--pink-deep); }
 
 /* ------------------------------------------------ game screen */
 
@@ -832,6 +850,18 @@ p { margin: 0.4em 0; }
   box-shadow: 0 3px 0 #2f2840;
 }
 .btn.dark-spin:hover:not(:disabled) { box-shadow: 0 5px 0 #2f2840; }
+
+/* ways off an island that are not currents, and the two things you can buy */
+.btn.door {
+  background: #cfcce8; border-color: #6b6894; box-shadow: 0 3px 0 #6b6894;
+  display: block; width: 100%; margin: 4px 0; text-align: left;
+}
+.btn.door:hover:not(:disabled) { box-shadow: 0 5px 0 #6b6894; }
+.btn.docker, .btn.oracle {
+  display: block; width: 100%; margin: 4px 0;
+  background: var(--paper-2); border-color: var(--ink); box-shadow: 0 3px 0 var(--ink);
+}
+.btn.docker.off, .btn.oracle.off { opacity: 0.45; cursor: not-allowed; }
 
 /* ------------------------------------------------ end-mode picker */
 

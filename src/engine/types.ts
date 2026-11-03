@@ -20,10 +20,15 @@ export type IslandType =
   | 'village'   // good wheel
   | 'desert'    // bad wheel
   | 'harbour'   // shop
-  | 'war'       // duel vs the warheads
+  | 'war'       // duel vs the warheads (or a local contest, see IslandDef.contest)
   | 'teleport'  // next move goes somewhere random
   | 'shadow'    // shadow realm, shadow wheel
   | 'penguin'   // they were penguins after all
+  | 'springs'   // hot water: your ability cooldown drops to nothing
+  | 'oracle'    // pay, and the smoke tells you how far the bird is
+  | 'vent'      // the Caldera's heart: everything drains in, nothing sails out
+  | 'chamber'   // a glass chamber wired to another one, somewhere across the map
+  | 'deep'      // behind the Vent's hidden door, where the bird actually is
   | 'flamingo'; // the hidden goal (disguised as simple)
 
 export interface IslandDef {
@@ -40,6 +45,18 @@ export interface IslandDef {
    * from the shadow fishermen, or by spinning until the dark lets go of you.
    */
   sealed?: boolean;
+  /**
+   * A `war` island that is really a local contest. The duel engine is the same;
+   * this is what the island calls it, so Japan gets a sumo ring and Senegal a
+   * wrestling pit instead of two generic warheads.
+   */
+  contest?: string;
+  /** landing here scrambles your next sail, the way a whirlpool does */
+  scrambles?: boolean;
+  /** which hold owns this island — spawn pool and win condition both use it */
+  hold?: string;
+  /** which half of a split map this island sits on */
+  half?: 'north' | 'south';
 }
 
 export interface EdgeDef {
@@ -48,6 +65,17 @@ export interface EdgeDef {
   to: string;
   /** one-way current: no edge back */
   oneWay?: boolean;
+}
+
+/** one race's corner of a map: where they start, and where they must end up */
+export interface HoldDef {
+  /** CharacterDef.species of the race that calls this home */
+  race: string;
+  name: string;
+  /** the island the bird has to reach for this hold's captain to win */
+  seat: string;
+  /** every island of the hold — you spawn on a random one of these */
+  islands: string[];
 }
 
 export interface MapDef {
@@ -59,6 +87,39 @@ export interface MapDef {
   flamingoCandidates: string[];
   /** spawn players on random simple islands instead of home */
   randomSpawn?: boolean;
+  /**
+   * Holds: a race-flavoured cluster of islands. A captain of that race always
+   * starts in theirs; everyone else is handed a leftover. You spawn on a random
+   * island of your hold and you must bring the bird back to its seat, so four
+   * captains have four different finish lines.
+   */
+  holds?: HoldDef[];
+  /**
+   * Islands the captains choose between at setup. Picking one makes it both
+   * your starting island and the island you must carry the bird back to.
+   */
+  ports?: string[];
+  /**
+   * Glass chambers, wired into a random pairing at game start. Stepping into
+   * one puts you out at its partner — and on a map whose halves are sealed,
+   * that is the only way across.
+   */
+  chambers?: string[];
+  /** the one-way drain at the middle of the map, if it has one */
+  ventId?: string;
+  /**
+   * Islands hidden behind the Vent's door. The bird is on one of them, and the
+   * only way in is down.
+   */
+  deepIsles?: string[];
+  /**
+   * What the ash dockers charge to tell you which shaft goes down, and the
+   * chance each spin in the Vent gives the thing away by itself. Until a
+   * captain knows, the Vent has no exits at all and the wheel is the only way
+   * out of it — which is exactly how the Shadow Realm works.
+   */
+  ventDoorCost?: number;
+  ventRevealChance?: number;
   /**
    * The island with something living hidden in its artwork. Look closely at the
    * scenery, click the animal, keep the animal.
@@ -100,7 +161,14 @@ export const END_MODES: EndModeDef[] = [
   },
 ];
 
-export type AbilityKind = 'grip' | 'sense' | 'stormstep' | 'coin';
+export type AbilityKind =
+  | 'grip'       // kaelen: win the next duel outright
+  | 'sense'      // lysandra: read the islands around you
+  | 'stormstep'  // dravos: sail one-way currents backwards
+  | 'coin'       // myrrha: re-spin the wheel that just landed
+  | 'ashwalk'    // the ashwalker: leave the Vent under your own sail
+  | 'reckon'     // the dead reckoner: learn what lies one direction away
+  | 'floe';      // the ice-reader: the poles are a road, not a wall
 
 export interface CharacterDef {
   id: string;
@@ -116,6 +184,12 @@ export interface CharacterDef {
     cooldown: number; // in own turns
   };
   colors: { main: string; accent: string };
+  /**
+   * Map ids this captain may sail. Undefined means anywhere. The Ashwalker was
+   * born in the Vent and the two Earth captains are from a world with charts —
+   * none of them make sense on the others' maps.
+   */
+  maps?: string[];
 }
 
 // ------------------------------------------------------------------ items

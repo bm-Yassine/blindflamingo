@@ -9,12 +9,12 @@ import {
   wheelTargetRotation,
 } from './art';
 import { sfx } from './sound';
+import { Game, ORACLE_COST } from '../engine/game';
 import type {
   Arrival,
   DuelResult,
   DuelSetup,
   Encounter,
-  Game,
   PlayerSnapshot,
   Reveal,
   SharedSight,
@@ -292,13 +292,45 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
         })
       : '';
 
-    const inTheDark = shownIslandId === p.islandId && game.island(p.islandId).type === 'shadow';
+    const here = game.island(p.islandId);
+    const onShownIsland = shownIslandId === p.islandId;
+    const inTheDark = onShownIsland && (here.type === 'shadow' || here.type === 'vent');
+    const doors = onShownIsland ? game.doorsHere() : [];
+    const dockers = onShownIsland ? game.passageDownCost() : null;
+    const canSail = game.availableDirs().length > 0;
+
+    const doorBtns = doors
+      .map(
+        (d, i) =>
+          `<button class="btn small door" data-door="${i}" title="${esc(d.hint)}">
+             🚪 ${esc(d.label)}</button>`,
+      )
+      .join('');
+    const dockerBtn =
+      dockers !== null
+        ? `<button class="btn small docker ${p.gold < dockers ? 'off' : ''}" data-act="buy-down"
+             title="The ash dockers will tell you which of the three shafts goes down.">
+             🕯️ Ask the dockers which shaft goes down — ${dockers}g</button>`
+        : '';
+    const oracleBtn =
+      onShownIsland && here.type === 'oracle'
+        ? `<button class="btn small oracle ${p.gold < ORACLE_COST ? 'off' : ''}" data-act="smoke"
+             title="A distance. Not a direction.">
+             💨 Pay the smoke — ${ORACLE_COST}g</button>`
+        : '';
+
     $(root, '.turn-actions').innerHTML = `
       ${
         s.phase === 'after' && !busy
           ? `${myrrhanRespinBtn()}<button class="btn big glow" data-act="end">End Turn</button>`
           : s.phase === 'review' && !busy
-            ? `<p class="soft center">pick a direction to sail ⛵</p>${
+            ? `<p class="soft center">${
+                canSail
+                  ? 'pick a direction to sail ⛵'
+                  : doors.length > 0
+                    ? 'no current leaves this place — but there are doors'
+                    : 'no current leaves this place'
+              }</p>${doorBtns}${dockerBtn}${oracleBtn}${
                 inTheDark
                   ? `<button class="btn small dark-spin" data-act="shadow-spin">🌑 Stay, and let the dark deal again</button>`
                   : ''
@@ -352,6 +384,13 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     if (respin) respin.addEventListener('click', () => void handleRespin());
     const dark = root.querySelector('[data-act="shadow-spin"]');
     if (dark) dark.addEventListener('click', () => void handleShadowSpin());
+    $$(root, '[data-door]').forEach((b) =>
+      b.addEventListener('click', () => void handleDoor(Number(b.dataset.door))),
+    );
+    const down = root.querySelector('[data-act="buy-down"]:not(.off)');
+    if (down) down.addEventListener('click', () => void handleBuyDown());
+    const smoke = root.querySelector('[data-act="smoke"]:not(.off)');
+    if (smoke) smoke.addEventListener('click', () => void handleSmoke());
     wireIslandPickups();
   }
 
@@ -968,11 +1007,73 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
 
   async function handleAbility(): Promise<void> {
     if (busy || game.state.phase === 'event') return;
+    const p = game.player;
+    const c = characterById(p.characterId);
+
+    // dead reckoning is a bearing, so it has to be asked for before anything
+    // is spent — and cancelling must not burn the cooldown
+    let dir: Dir | undefined;
+    if (Game.abilityNeedsDirection(c.ability.kind) && p.abilityCooldown === 0) {
+      busy = true;
+      update();
+      const picked = await askDirection('Run the numbers which way?');
+      busy = false;
+      update();
+      if (!picked) return;
+      dir = picked;
+    }
+
     busy = true;
-    const { notes, reveals } = game.useAbility();
+    const { notes, reveals } = game.useAbility(dir);
     syncView();
     update();
-    if (reveals.length > 0) await playReveals(reveals, 'The leaves whisper…');
+    if (reveals.length > 0) {
+      await playReveals(
+        reveals,
+        c.ability.kind === 'reckon' ? 'Speed, heading, time…' : 'The leaves whisper…',
+      );
+    }
+    for (const note of notes) await feed(note, 'note');
+    busy = false;
+    update();
+  }
+
+  /** step through a glass chamber, a shaft, or the thing under the Vent */
+  async function handleDoor(index: number): Promise<void> {
+    if (busy || game.state.phase !== 'review') return;
+    const door = game.doorsHere()[index];
+    if (!door) return;
+    busy = true;
+    clearFeed();
+    update();
+    await playArrival(game.stepThrough(door.kind, door.slot));
+    busy = false;
+    update();
+  }
+
+  /** buy the one useful fact the ash dockers have */
+  async function handleBuyDown(): Promise<void> {
+    if (busy || game.state.phase !== 'review') return;
+    const notes = game.buyPassageDown();
+    if (!notes) return;
+    busy = true;
+    sfx.coin();
+    syncView();
+    update();
+    for (const note of notes) await feed(note, 'note');
+    busy = false;
+    update();
+  }
+
+  /** pay the smoke for a distance, and only a distance */
+  async function handleSmoke(): Promise<void> {
+    if (busy || game.state.phase !== 'review') return;
+    const notes = game.readTheSmoke();
+    if (!notes) return;
+    busy = true;
+    sfx.coin();
+    syncView();
+    update();
     for (const note of notes) await feed(note, 'note');
     busy = false;
     update();

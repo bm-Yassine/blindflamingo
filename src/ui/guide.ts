@@ -7,7 +7,7 @@ import { MAPS } from '../data/maps';
 import { WHEELS } from '../data/wheels';
 import { DUEL_GAMES } from '../engine/types';
 import type { ItemKind } from '../engine/types';
-import { BRAWL_STAKES, WAR_STAKES } from '../engine/game';
+import { BRAWL_STAKES, ORACLE_COST, WAR_STAKES } from '../engine/game';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { WHITEBOARD_NAME } from './menu';
 
@@ -33,7 +33,8 @@ function mapFacts(m: (typeof MAPS)[number]): string[] {
   const named: [string, string][] = [
     ['village', 'village'], ['desert', 'waste'], ['harbour', 'harbour'],
     ['war', 'arena'], ['teleport', 'whirlpool'], ['shadow', 'shadow realm'],
-    ['penguin', 'penguin colony'],
+    ['penguin', 'penguin colony'], ['springs', 'hot spring'],
+    ['oracle', 'oracle'], ['chamber', 'glass chamber'], ['deep', 'deep isle'],
   ];
   const makeup = named
     .filter(([k]) => counts.get(k))
@@ -45,12 +46,51 @@ function mapFacts(m: (typeof MAPS)[number]): string[] {
 
   const facts = [
     `<b>${m.islands.length} islands</b> — ${makeup}`,
-    m.randomSpawn
-      ? 'Everyone <b>wakes up somewhere different</b>; you do not start together.'
-      : `Everyone casts off together from <b>${esc(isle(m.start)?.name ?? 'the start')}</b>.`,
+    m.ports
+      ? `Each captain <b>chooses their own home port</b> from ${m.ports.length} — and that is where ` +
+        'their bird has to come back to. Four captains, four finish lines, nothing to camp.'
+      : m.holds
+        ? 'Each captain starts <b>among their own people</b>, on a random island of their hold, ' +
+          'and must bring the bird back to that hold’s seat.'
+        : m.randomSpawn
+          ? 'Everyone <b>wakes up somewhere different</b>; you do not start together.'
+          : `Everyone casts off together from <b>${esc(isle(m.start)?.name ?? 'the start')}</b>.`,
     `<b>${oneWays} one-way currents</b> — sail them and you cannot come back the same way.`,
     `The Flamingo could be standing on any of <b>${m.flamingoCandidates.length}</b> islands.`,
   ];
+
+  // the Caldera's two rules, derived rather than written down twice
+  const halves = new Set(m.islands.map((i) => i.half).filter(Boolean));
+  if (halves.size === 2) {
+    const crossing = m.edges.some((e) => {
+      const a = isle(e.from)?.half;
+      const b = isle(e.to)?.half;
+      return a && b && a !== b;
+    });
+    facts.push(
+      `The map is <b>two rings that never touch</b> — north and south, and ` +
+        `${crossing ? 'barely' : '<b>not one current</b>'} crosses between them. ` +
+        'Each ring carries a village, a waste, a harbour, an arena, a spring and an oracle, ' +
+        'because you may never find a way across.',
+    );
+  }
+  if (m.chambers) {
+    facts.push(
+      `<b>${m.chambers.length} glass chambers</b> are the only crossing, and they are ` +
+        '<b>re-wired every game</b>. Step into one and you come out at its partner, always in the ' +
+        'other half. Learning a pair is the most valuable thing on this map.',
+    );
+  }
+  if (m.ventId && m.deepIsles) {
+    facts.push(
+      `Every current drains into <b>${esc(isle(m.ventId)?.name ?? 'the middle')}</b> and ` +
+        '<b>none sails back out</b>. It has three shafts, but you cannot see them until you know ' +
+        'which one goes down — and the bird is down there, so everybody comes here in the end. ' +
+        `Ask the ash dockers (${m.ventDoorCost ?? '?'}g), or sit in the dark until it slips.`,
+      'Of the three, <b>only the one that goes down stays put</b>. The other two swap sides every ' +
+        'single time you look at them, so you never get to choose which half you surface in.',
+    );
+  }
 
   if (singleDoor.length > 0) {
     facts.push(
@@ -81,6 +121,10 @@ const ITEM_GROUPS: [string, ItemKind[], string][] = [
 // Rendered from the live game data, so it can't drift out of date.
 
 const MAP_STORIES: Record<string, string> = {
+  caldera:
+    'A mountain drowned itself here, a long time ago, and what is left is the rim. Ash and black glass to the north, steam and ferns to the south, and between them nothing at all — no current crosses, and the four peoples of the rim have grown up barely believing in each other. Everything that falls into the caldera ends up in the Vent at the middle, including, eventually, you. The bird is underneath it. The Vent is the only way down and it does not advertise the fact.',
+  earth:
+    'Not an archipelago at all — a world, with real coasts and the crossings people actually use. Forty-five countries, each continent a loop you can tour, joined at Gibraltar and Suez and Panama and the Bering Strait. The Atlantic still runs west on the trades and east on the westerlies, so it is a one-way street in both directions. The Southern Ocean turns one way only. And somewhere in the Camargue, or Doñana, or the Rann of Kutch, or Lake Tuz, or Natron, or Río Máximo, a bird is standing in shallow water on one leg, doing absolutely nothing about any of this.',
   drift:
     'When the seas rose, a handful of islands huddled together and simply… drifted. The currents here are young and mostly polite. Old sailors use the Drift to teach their kids the two rules of the archipelago: draw everything, and trust nothing that looks quiet.',
   shattered:
@@ -97,6 +141,11 @@ const ISLAND_TYPES: [string, string, string][] = [
   ['🌀 Whirlpools', 'teleport', 'The current grabs your boat: your next sail goes somewhere random, compass be damned.'],
   ['🌑 The Shadow Realm', 'shadow', 'A wheel that only knows how to take. On some maps you can simply sail back out; on others the Realm and its Docks are sealed and no current runs out at all — check the map. When it is sealed you leave one of three ways: ride a one-way current backwards (Storm Step, or a Green Potion), buy passage from the shadow fishermen at the Docks, or stay put and spin, which gets likelier to throw you out every single time.'],
   ['🐧 Penguin colonies', 'penguin', 'They were penguins after all. Visit once and one adopts you — it fishes for you every turn. Come back with your penguin and the colony throws a parade.'],
+  ['♨️ Hot springs', 'springs', 'Get in. Your ability cooldown drops to nothing on the spot, which makes a spring worth routing a whole voyage around — and worth fighting over. If nothing of yours needed mending you float for a while and find a few coins on the bottom instead.'],
+  ['💨 Oracles', 'oracle', `Pay ${ORACLE_COST} gold and the vapour tells you exactly how many sails away the bird is. Not which way — how far. Buy two readings from two different islands and you can work out the rest yourself, which is as much help as this game is ever going to give you.`],
+  ['🚪 Glass chambers', 'chamber', 'A humming glass room with a door that does not open onto this island. Step through and you come out at its partner, always in the other half of the map — and the pairing is re-wired every single game. A chamber you have used is a shortcut you own.'],
+  ['🕳️ The Vent', 'vent', 'The drain at the middle of the Caldera. Everything flows in and nothing sails out, so until you know better it is the Shadow Realm with worse manners: spin, and wait for the dark to lose interest. It has three shafts. You cannot see them until you know which one goes down — the ash dockers sell that, or the dark eventually lets it slip. Two of them go up, and which side of the caldera each comes out on changes every time you look.'],
+  ['🦩 The deep', 'deep', 'Three drowned isles under the whole mountain, behind the Vent’s third shaft. This is where the bird actually is, which means every captain on that map goes down into the dark sooner or later. Two unmarked shafts lead back up — one north, one south, and nothing down there tells you which.'],
 ];
 
 export function guideScreen(onBack: () => void): HTMLElement {
@@ -195,6 +244,13 @@ export function guideScreen(onBack: () => void): HTMLElement {
                 ${portraitSVG(c, 72)}
                 <div>
                   <b>${esc(c.name)}</b> <small>${esc(c.species)}, ${esc(c.epithet)}</small>
+                  ${
+                    c.maps
+                      ? `<p class="soft map-locked">sails <b>${c.maps
+                          .map((id) => esc(MAPS.find((m) => m.id === id)?.name ?? id))
+                          .join(' and ')}</b> only</p>`
+                      : ''
+                  }
                   <p class="ability"><b>${esc(c.ability.name)}</b> — ${esc(c.ability.description)}
                     <span class="cd">ready every ${c.ability.cooldown} turns</span></p>
                   <p class="story">${esc(c.story)}</p>

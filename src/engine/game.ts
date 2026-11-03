@@ -4,12 +4,15 @@ import type {
   DuelGameId,
   DuelMove,
   EndMode,
+  HoldDef,
   IslandDef,
+  IslandType,
   MapDef,
   Rps,
   WheelId,
 } from './types';
 import { OPPOSITE, DIR_LABEL } from './types';
+import type { AbilityKind } from './types';
 import type { GameState, PlayerState } from './state';
 import { emptyStats, saveGame } from './state';
 import { mapById } from '../data/maps';
@@ -120,6 +123,23 @@ export interface Travel {
   dir: Dir | null;
 }
 
+/**
+ * A way off an island that is not a current.
+ *
+ * The glass chambers, the seam in the Vent's floor and the shafts out of the
+ * deep are all doors rather than headings — partly because that is what they
+ * are, and partly because giving them compass directions would mean two exits
+ * fighting over the same letter on a map that already only has eight.
+ */
+export interface Door {
+  kind: 'chamber' | 'shaft' | 'ventShaft';
+  /** ventShaft only: which of the Vent's three shafts this is */
+  slot?: number;
+  label: string;
+  /** what you can tell about it before you commit */
+  hint: string;
+}
+
 export interface Arrival {
   island: IslandDef;
   travel: Travel | null;
@@ -148,6 +168,10 @@ export interface Arrival {
   petHere: boolean;
   /** you are in the dark and may spin again instead of sailing */
   canShadowSpin: boolean;
+  /** ways out of here that are not currents: glass, seams and shafts */
+  doors: Door[];
+  /** the smoke will tell you how far the bird is, for money */
+  oracle: { cost: number; affordable: boolean } | null;
   /** somebody's painted driftwood got you */
   decoy: boolean;
   won: boolean;
@@ -199,8 +223,39 @@ const VIBES: Record<string, string> = {
   teleport: 'the water spirals',
   shadow: 'it is unnaturally dark',
   penguin: 'you hear tiny happy honks',
+  springs: 'the air is warm and wet',
+  oracle: 'something is venting steam',
+  vent: 'the light goes in and does not come out',
+  chamber: 'something over there is humming',
+  deep: 'it looks quiet', // so does the deep. it is not.
   flamingo: 'it looks quiet', // the flamingo island lies
 };
+
+/**
+ * What a place IS, in two or three words. Ines's dead reckoning reports this
+ * and nothing else: she can tell you a waste lies west without telling you
+ * which waste, because arithmetic does not know names.
+ */
+const TYPE_NOUN: Record<IslandType, string> = {
+  home: 'somebody’s home',
+  simple: 'nothing much',
+  village: 'a town',
+  desert: 'a waste',
+  harbour: 'a port',
+  war: 'a contest',
+  teleport: 'bad water',
+  shadow: 'a dead place',
+  penguin: 'a colony',
+  springs: 'hot water',
+  oracle: 'a vapour',
+  vent: 'a drain',
+  chamber: 'something humming',
+  deep: 'nothing much',
+  flamingo: 'nothing much',
+};
+
+/** what the smoke at an oracle charges to tell you the truth */
+export const ORACLE_COST = 15;
 
 // Nobody wants to read "−10 gold." forty times in an evening. Especially not
 // when the joke writes itself: you had nothing to lose in the first place.
@@ -244,6 +299,13 @@ const NOTHING_TO_DROP_QUIPS = [
 /** companions that can be found hiding in an island's artwork */
 const HIDEABLE_COMPANIONS = ['chartParrot', 'luckyCrab', 'shipCat'];
 
+/**
+ * How much likelier the Vent's third shaft is to give itself away with every
+ * spin a captain has taken down there, ever. The dark is bad at keeping secrets
+ * from somebody who will not leave.
+ */
+const VENT_REVEAL_STEP = 0.06;
+
 const MAX_CHAINED_SPINS = 4;
 const DUEL_GAME_IDS: DuelGameId[] = ['rps', 'tide', 'dive'];
 const STARTING_GOLD = 12;
@@ -272,7 +334,7 @@ export class Game {
 
   static newGame(
     mapId: string,
-    players: { name: string; characterId: string }[],
+    players: { name: string; characterId: string; portId?: string }[],
     endMode: EndMode = 'home',
   ): Game {
     const seed = Date.now() % 2147483647;
@@ -283,33 +345,120 @@ export class Game {
     // one island is hiding an animal in its scenery; which animal is a surprise
     const hidden = rng.pick(HIDEABLE_COMPANIONS);
 
-    const spawnPool = map.randomSpawn
+    const shuffled = <T>(arr: readonly T[]): T[] => {
+      const out = [...arr];
+      for (let i = out.length - 1; i > 0; i--) {
+        const j = rng.int(i + 1);
+        [out[i], out[j]] = [out[j], out[i]];
+      }
+      return out;
+    };
+    const halfOf = (id: string) => map.islands.find((i) => i.id === id)?.half;
+
+    // The glass chambers, re-wired every game. Only crossing pairings are ever
+    // rolled: the northern chambers are paired off against a shuffle of the
+    // southern ones, so stepping into a chamber ALWAYS puts you in the other
+    // half. A chamber wired within its own half would stop being a way across,
+    // which is the only reason the things exist.
+    const chamberPairs: Record<string, string> = {};
+    if (map.chambers) {
+      const north = map.chambers.filter((c) => halfOf(c) === 'north');
+      const south = shuffled(map.chambers.filter((c) => halfOf(c) === 'south'));
+      for (let i = 0; i < Math.min(north.length, south.length); i++) {
+        chamberPairs[north[i]] = south[i];
+        chamberPairs[south[i]] = north[i];
+      }
+    }
+
+    // The two shafts out of the deep. One surfaces in the north, one in the
+    // south, which one is which is decided here, and nothing down there will
+    // ever tell you. Chambers are excluded as landing spots so that surfacing
+    // cannot hand you a free second crossing.
+    const deepExits: Record<string, string> = {};
+    if (map.deepIsles && map.deepIsles.length > 2) {
+      const rim = (h: 'north' | 'south') =>
+        map.islands.filter((i) => i.half === h && i.type !== 'chamber');
+      const landings = shuffled([rng.pick(rim('north')).id, rng.pick(rim('south')).id]);
+      // deepIsles[0] is the way IN; the shafts hang off the other two
+      const shafts = map.deepIsles.slice(1);
+      shafts.forEach((id, i) => { deepExits[id] = landings[i]; });
+    }
+
+    // Which of the Vent's three shafts goes down. Fixed now, for the whole
+    // game: it is the one thing about that place a captain can actually learn.
+    const ventDeepSlot = rng.int(3);
+    const ventShuffle = shuffled(['north', 'south'] as const) as ('north' | 'south')[];
+
+    // Holds. A captain of the hold's race always starts in theirs; everyone
+    // else is handed a leftover, so on a four-hold map with five eligible
+    // captains somebody is always a guest — usually Caldrin, who is from the
+    // Vent and has no hold on the rim at all.
+    const holdFor = new Map<number, HoldDef>();
+    if (map.holds) {
+      const free = [...map.holds];
+      players.forEach((pl, idx) => {
+        const species = characterById(pl.characterId).species;
+        const i = free.findIndex((h) => h.race === species);
+        if (i >= 0) holdFor.set(idx, free.splice(i, 1)[0]);
+      });
+      players.forEach((_, idx) => {
+        if (!holdFor.has(idx) && free.length > 0) {
+          holdFor.set(idx, free.splice(rng.int(free.length), 1)[0]);
+        }
+      });
+    }
+
+    const spawnPool = map.randomSpawn && !map.holds
       ? map.islands.filter((i) => i.type === 'simple' && i.id !== flamingoAt)
       : null;
 
+    /** where this captain starts, and where the bird has to end up */
+    const placement = (idx: number, pl: { portId?: string }): { islandId: string; homeId: string } => {
+      const hold = holdFor.get(idx);
+      if (hold) return { islandId: rng.pick(hold.islands), homeId: hold.seat };
+      if (map.ports && map.ports.length > 0) {
+        const port =
+          pl.portId && map.ports.includes(pl.portId) ? pl.portId : rng.pick(map.ports);
+        return { islandId: port, homeId: port };
+      }
+      if (spawnPool && spawnPool.length > 0) {
+        return { islandId: rng.pick(spawnPool).id, homeId: map.start };
+      }
+      return { islandId: map.start, homeId: map.start };
+    };
+
     const mkWheelHits = () => ({ good: {}, bad: {}, shadow: {} });
 
-    const playerStates: PlayerState[] = players.map((p, idx) => ({
-      id: idx,
-      name: p.name,
-      characterId: p.characterId,
-      gold: STARTING_GOLD,
-      items: [],
-      companions: [],
-      cosmetics: [],
-      allies: [],
-      extraTurns: 0,
-      islandId: spawnPool ? rng.pick(spawnPool).id : map.start,
-      abilityCooldown: 0,
-      gripArmed: false,
-      stormstepArmed: false,
-      teleportNext: false,
-      compassArmed: false,
-      shadowSpins: 0,
-      hasFlamingo: false,
-      stats: emptyStats(),
-      wheelHits: mkWheelHits(),
-    }));
+    const playerStates: PlayerState[] = players.map((p, idx) => {
+      const where = placement(idx, p);
+      return {
+        id: idx,
+        name: p.name,
+        characterId: p.characterId,
+        gold: STARTING_GOLD,
+        items: [],
+        companions: [],
+        cosmetics: [],
+        allies: [],
+        extraTurns: 0,
+        islandId: where.islandId,
+        homeId: where.homeId,
+        abilityCooldown: 0,
+        gripArmed: false,
+        stormstepArmed: false,
+        teleportNext: false,
+        compassArmed: false,
+        shadowSpins: 0,
+        ventSpins: 0,
+        deepDoorOpen: false,
+        knownChambers: [],
+        floeArmed: false,
+        ashwalkArmed: false,
+        hasFlamingo: false,
+        stats: emptyStats(),
+        wheelHits: mkWheelHits(),
+      };
+    });
 
     const state: GameState = {
       screen: 'game',
@@ -317,6 +466,10 @@ export class Game {
       endMode,
       secretPet: { islandId: map.secretIsland, companionId: hidden, foundBy: null },
       flamingoAt,
+      chamberPairs,
+      deepExits,
+      ventDeepSlot,
+      ventShuffle,
       flamingoSeized: false,
       players: playerStates,
       current: 0,
@@ -395,20 +548,190 @@ export class Game {
     return real;
   }
 
-  /** outgoing edges from an island, honoring one-ways (and Storm Step) */
-  exits(islandId: string, reverseOneWays = false): { dir: Dir; to: string }[] {
+  /** is this one-way current one of the polar ones Sila can read? */
+  private isPolarEdge(a: string, b: string): boolean {
+    return this.island(a).type === 'penguin' || this.island(b).type === 'penguin';
+  }
+
+  /**
+   * Outgoing edges from an island, honoring one-ways.
+   *
+   * Storm Step (and the green potion) opens every one-way current backwards;
+   * Follow the Floe opens only the polar ones, which on the Turning World is
+   * the whole Southern Ocean and the Greenland ice.
+   */
+  exits(
+    islandId: string,
+    reverseOneWays = false,
+    reversePolar = false,
+  ): { dir: Dir; to: string }[] {
     const out: { dir: Dir; to: string }[] = [];
     for (const e of this.map.edges) {
       if (e.from === islandId) out.push({ dir: e.dir, to: e.to });
       if (e.to === islandId && !e.oneWay) out.push({ dir: OPPOSITE[e.dir], to: e.from });
-      if (e.to === islandId && e.oneWay && reverseOneWays)
-        out.push({ dir: OPPOSITE[e.dir], to: e.from });
+      if (e.to === islandId && e.oneWay) {
+        const open = reverseOneWays || (reversePolar && this.isPolarEdge(e.from, e.to));
+        if (open) out.push({ dir: OPPOSITE[e.dir], to: e.from });
+      }
     }
     return out;
   }
 
   availableDirs(): Dir[] {
-    return this.exits(this.player.islandId, this.player.stormstepArmed).map((e) => e.dir);
+    const p = this.player;
+    return this.exits(p.islandId, p.stormstepArmed, p.floeArmed).map((e) => e.dir);
+  }
+
+  /**
+   * Ways off this island that are not currents.
+   *
+   * Three things on the Caldera are doors rather than headings: the glass
+   * chambers, the seam in the Vent's floor once you have found it, and the two
+   * unmarked shafts out of the deep. Caldrin gets two more at the Vent, because
+   * he can simply walk out and pick his side.
+   */
+  private doorsAt(islandId: string): Door[] {
+    const p = this.player;
+    const island = this.island(islandId);
+    const out: Door[] = [];
+
+    if (island.type === 'chamber') {
+      const partnerId = this.state.chamberPairs[islandId];
+      if (partnerId) {
+        const known = p.knownChambers.includes(islandId);
+        out.push({
+          kind: 'chamber',
+          label: 'Step through the glass',
+          hint: known
+            ? `You have been through this one before: it comes out at ${this.island(partnerId).name}.`
+            : 'You have never been through this one. It goes somewhere on the other side of the caldera.',
+        });
+      }
+    }
+
+    // The Vent offers nothing at all until you know which of its shafts goes
+    // down. Until then you are stuck in it exactly as you are stuck in the
+    // Shadow Realm — spinning, and waiting for the wheel to lose interest in
+    // you. Knowing is what turns the drain into a junction, and knowing comes
+    // by luck while you sit there or by paying the ash dockers for it.
+    if (island.type === 'vent' && this.map.deepIsles?.length && p.deepDoorOpen) {
+      // Two of the three go up, one goes down. The one that goes down is fixed
+      // for the whole game — it is the fact you learned. The other two swap
+      // every single time you look at them, so you never get to choose a side.
+      const labels = ['The left-hand shaft', 'The middle shaft', 'The right-hand shaft'];
+      for (let slot = 0; slot < 3; slot++) {
+        const isDeep = slot === this.state.ventDeepSlot;
+        const side = this.ventSideFor(slot);
+        let hint: string;
+        if (p.ashwalkArmed) {
+          hint = isDeep
+            ? 'Caldrin knows this one. It goes down, and down is where it is.'
+            : `Caldrin knows this one. It comes out on the ${side} side, this time.`;
+        } else if (isDeep) {
+          hint = 'This is the one. You know it on sight now, and it goes down.';
+        } else {
+          hint =
+            'Up, certainly. Which side of the caldera it comes out on is a different question every time.';
+        }
+        out.push({ kind: 'ventShaft', slot, label: labels[slot], hint });
+      }
+    }
+
+    if (island.type === 'deep' && this.state.deepExits[islandId]) {
+      out.push({
+        kind: 'shaft',
+        label: 'Climb the unmarked shaft',
+        hint: 'Grey light a long way up. Nothing down here says where it comes out.',
+      });
+    }
+
+    return out;
+  }
+
+  /**
+   * The doors available to this captain right now.
+   *
+   * `Arrival.doors` is the snapshot the UI animates; this is the live answer,
+   * for anything that needs to re-ask after the arrival was drawn — using an
+   * item, buying the passage down, or a headless player deciding what to do.
+   */
+  doorsHere(): Door[] {
+    return this.state.winner === null ? this.doorsAt(this.player.islandId) : [];
+  }
+
+  /**
+   * Which half shaft `slot` currently surfaces in, or null for the one that
+   * goes down. Reads the stored shuffle rather than rolling, so that the shafts
+   * described to the player are the shafts the player gets.
+   */
+  private ventSideFor(slot: number): 'north' | 'south' | null {
+    if (slot === this.state.ventDeepSlot) return null;
+    const others = [0, 1, 2].filter((sl) => sl !== this.state.ventDeepSlot);
+    return this.state.ventShuffle[others.indexOf(slot)] ?? 'north';
+  }
+
+  /** re-wire which of the Vent's two up-shafts goes where. Called every time they are offered. */
+  private rollVentShafts(): void {
+    const a = this.state.ventShuffle;
+    if (a.length === 2 && this.rng.next() < 0.5) [a[0], a[1]] = [a[1], a[0]];
+  }
+
+  /** take a door instead of a current */
+  stepThrough(kind: Door['kind'], slot?: number): Arrival {
+    const p = this.player;
+    const from = p.islandId;
+    const notes: string[] = [];
+    let to: string | null = null;
+
+    if (kind === 'chamber') {
+      to = this.state.chamberPairs[from] ?? null;
+      if (to) {
+        // both ends are now known to this captain, which is the whole value of
+        // having gone through: a chamber you have used is a reliable shortcut
+        for (const id of [from, to]) {
+          if (!p.knownChambers.includes(id)) p.knownChambers.push(id);
+        }
+        notes.push(
+          'The glass hums, the air changes temperature, and the door you came in by is simply not there any more.',
+        );
+      }
+    } else if (kind === 'ventShaft') {
+      const sl = slot ?? 0;
+      const side = this.ventSideFor(sl);
+      p.ashwalkArmed = false;
+      if (side === null) {
+        to = this.map.deepIsles?.[0] ?? null;
+        if (to) {
+          notes.push(
+            'The shaft does not go up. It goes down, and it keeps going.',
+            'You came back for exactly this.',
+          );
+          this.log(`${p.name} went down the Vent's deep shaft.`);
+        }
+      } else {
+        const pool = this.map.islands.filter((i) => i.half === side && i.type !== 'chamber');
+        if (pool.length > 0) {
+          to = this.rng.pick(pool).id;
+          p.shadowSpins = 0;
+          notes.push(
+            'You climb. It takes most of a day and the boat does not enjoy any of it.',
+            side === 'north'
+              ? 'Ash underfoot near the top, then cold air, then water.'
+              : 'Warm wet rock near the top, then ferns, then water.',
+          );
+        }
+      }
+    } else if (kind === 'shaft') {
+      to = this.state.deepExits[from] ?? null;
+      if (to) notes.push('A long climb towards grey light, and then open water you do not recognise at all.');
+    }
+
+    if (!to) throw new Error(`No ${kind} door at ${from}`);
+    this.state.phase = 'event';
+    const arrival = this.arriveAt(to);
+    arrival.travel = { from, to, dir: null };
+    arrival.notes.unshift(...notes);
+    return arrival;
   }
 
   // ------------------------------------------------------------- moving
@@ -426,18 +749,22 @@ export class Game {
       p.teleportNext = false;
       realDir = null;
     } else {
-      const exit = this.exits(p.islandId, p.stormstepArmed).find((e) => e.dir === dir);
+      const exit = this.exits(p.islandId, p.stormstepArmed, p.floeArmed).find((e) => e.dir === dir);
       if (!exit) throw new Error(`No exit ${dir} from ${p.islandId}`);
       destination = exit.to;
-      // sailing this way is only legal because the storm (or a green potion)
-      // is currently holding the current open
-      const againstTheTide =
-        p.stormstepArmed &&
-        !this.exits(p.islandId).some((e) => e.dir === dir && e.to === destination);
-      if (againstTheTide) p.stats.currentsBroken++;
+      // sailing this way is only legal because the storm, a green potion or the
+      // ice is currently holding the current open
+      const againstTheTide = !this.exits(p.islandId).some(
+        (e) => e.dir === dir && e.to === destination,
+      );
+      if (againstTheTide) {
+        p.stats.currentsBroken++;
+        if (this.isPolarEdge(p.islandId, destination)) p.stats.polarCrossings++;
+      }
     }
 
     p.stormstepArmed = false;
+    p.floeArmed = false;
     this.state.phase = 'event';
     const arrival = this.arriveAt(destination);
     arrival.travel = { from, to: destination, dir: realDir };
@@ -466,6 +793,8 @@ export class Game {
       flamingoHere: false,
       petHere: false,
       canShadowSpin: false,
+      doors: [],
+      oracle: null,
       decoy: false,
       won: false,
     };
@@ -597,8 +926,9 @@ export class Game {
     }
 
 
-    // home with the bird?
-    if (island.type === 'home' && p.hasFlamingo) {
+    // your own home with the bird? On maps with holds or chosen ports this is
+    // a different island for every captain, so a rival's seat is just an island
+    if (islandId === p.homeId && p.hasFlamingo) {
       this.declareWinner(p, arrival, 'The nest is ready. The Flamingo is home. The dawn is yours.');
       this.persist();
       return arrival;
@@ -640,13 +970,64 @@ export class Game {
         break;
       case 'war':
         arrival.notes.push(island.blurb);
-        arrival.duel = this.makeDuel('war', null, 'The warheads circle you, fists out.');
+        arrival.duel = this.makeDuel(
+          'war',
+          null,
+          island.contest
+            ? `They clear a space for ${island.contest} and look at you expectantly.`
+            : 'The warheads circle you, fists out.',
+        );
         break;
       case 'teleport':
         arrival.notes.push(island.blurb);
         p.teleportNext = true;
         break;
       case 'simple': {
+        arrival.notes.push(island.blurb);
+        const hint = this.quietIslandHint();
+        if (hint) arrival.notes.push(hint);
+        break;
+      }
+      case 'springs': {
+        arrival.notes.push(island.blurb);
+        const ability = characterById(p.characterId).ability;
+        if (p.abilityCooldown > 0) {
+          p.abilityCooldown = 0;
+          arrival.notes.push(
+            `Whatever was tired in you is not any more. ${ability.name} is ready again, right now.`,
+          );
+          this.log(`${p.name} bathed, and ${ability.name} came back.`);
+        } else {
+          const g = this.giveGold(p, 2 + this.rng.int(4));
+          arrival.notes.push(
+            `Nothing of yours needed mending, so you float on your back for a while and find ${g} gold on the bottom. Somebody else's bad afternoon.`,
+          );
+        }
+        break;
+      }
+      case 'oracle': {
+        arrival.notes.push(island.blurb);
+        arrival.oracle = { cost: ORACLE_COST, affordable: p.gold >= ORACLE_COST };
+        arrival.notes.push(
+          p.gold >= ORACLE_COST
+            ? `Someone holds out a hand. ${ORACLE_COST} gold, and the smoke will tell you how far away it is. Not which way. How far.`
+            : `Someone holds out a hand, looks at your purse, and withdraws it. The smoke talks for ${ORACLE_COST} gold and not a coin less.`,
+        );
+        break;
+      }
+      case 'chamber': {
+        arrival.notes.push(island.blurb);
+        break; // the door does all the talking here
+      }
+      case 'vent': {
+        arrival.notes.push(island.blurb);
+        arrival.shop = this.shopStock();
+        this.runSpins(arrival, 'shadow');
+        this.postSpinCheck(arrival);
+        this.checkVentSeam(arrival);
+        break;
+      }
+      case 'deep': {
         arrival.notes.push(island.blurb);
         const hint = this.quietIslandHint();
         if (hint) arrival.notes.push(hint);
@@ -662,10 +1043,13 @@ export class Game {
           );
           this.log(`${p.name} was adopted by a penguin.`);
         } else {
-          const g = 3 + this.rng.int(4);
+          const trusted = characterById(p.characterId).ability.kind === 'floe';
+          const g = (3 + this.rng.int(4)) * (trusted ? 2 : 1);
           this.giveGold(p, g);
           arrival.notes.push(
-            `The colony recognizes your penguin. A parade breaks out. They gift you ${g} gold, fish-scented.`,
+            trusted
+              ? `The colony recognizes your penguin, and then recognizes you. The parade is twice as long as usual and they press ${g} gold on you, fish-scented.`
+              : `The colony recognizes your penguin. A parade breaks out. They gift you ${g} gold, fish-scented.`,
           );
           this.log(`${p.name} received a penguin parade.`);
         }
@@ -695,6 +1079,8 @@ export class Game {
       flamingoHere: false,
       petHere: false,
       canShadowSpin: false,
+      doors: [],
+      oracle: null,
       decoy: false,
       won: false,
     };
@@ -745,7 +1131,21 @@ export class Game {
 
   /** move on to the "after" phase unless input is still needed */
   private afterArrival(arrival: Arrival): void {
-    arrival.canShadowSpin = this.currentIsland.type === 'shadow' && this.state.winner === null;
+    const p = this.player;
+    const here = this.currentIsland;
+    arrival.canShadowSpin =
+      (here.type === 'shadow' || here.type === 'vent') && this.state.winner === null;
+    // Doors are read last: the wheels may have moved you, and the Vent's seam
+    // may only have shown itself during the spin you just took. The Vent's two
+    // up-shafts are re-wired first, because "every time the option appears"
+    // is exactly what makes them unlearnable.
+    if (here.type === 'vent') this.rollVentShafts();
+    arrival.doors = this.state.winner === null ? this.doorsAt(p.islandId) : [];
+    // the Bermuda Triangle does what a whirlpool does, on top of being dark
+    if (here.scrambles && this.state.winner === null && !p.teleportNext) {
+      p.teleportNext = true;
+      arrival.postNotes.push('Your compass settles on a heading. It is the wrong one. Your next sail is anyone’s guess.');
+    }
     if (!arrival.duel && !arrival.won) {
       this.state.phase = 'after';
     }
@@ -798,7 +1198,7 @@ export class Game {
     const island = this.currentIsland;
     arrival.island = island;
 
-    if (island.type === 'home' && p.hasFlamingo) {
+    if (p.islandId === p.homeId && p.hasFlamingo) {
       this.declareWinner(
         p,
         arrival,
@@ -809,7 +1209,13 @@ export class Game {
     }
 
     if (island.type === 'war' && !arrival.duel) {
-      arrival.duel = this.makeDuel('war', null, 'The warheads circle you, fists out.');
+      arrival.duel = this.makeDuel(
+        'war',
+        null,
+        island.contest
+          ? `They clear a space for ${island.contest} and look at you expectantly.`
+          : 'The warheads circle you, fists out.',
+      );
     }
 
     // the currents can also dump you straight onto the bird
@@ -839,7 +1245,11 @@ export class Game {
     hits[segment.id] = (hits[segment.id] ?? 0) + 1;
 
     p.stats.spins++;
-    if (wheelId === 'shadow') p.shadowSpins++;
+    if (wheelId === 'shadow') {
+      p.shadowSpins++;
+      // and the Vent keeps its own tally, which nothing ever clears
+      if (this.currentIsland.type === 'vent') p.ventSpins++;
+    }
     const before = this.snapshot(p);
     const notes = this.applySegment(segment.id);
     const after = this.snapshot(p);
@@ -900,7 +1310,8 @@ export class Game {
         break;
       }
       case 'shadow': {
-        const shadow = this.map.islands.find((i) => i.type === 'shadow');
+        // on the Caldera the dark place is the Vent, and it is a drain
+        const shadow = this.map.islands.find((i) => i.type === 'shadow' || i.type === 'vent');
         if (shadow) {
           p.islandId = shadow.id;
           notes.push('The light drains away. You are in the Shadow Realm.');
@@ -921,7 +1332,7 @@ export class Game {
         break;
       }
       case 'home': {
-        p.islandId = this.map.start;
+        p.islandId = p.homeId;
         notes.push('The current drags your boat all the way back home.');
         this.log(`${p.name} washed up back at the start.`);
         break;
@@ -998,6 +1409,8 @@ export class Game {
       flamingoHere: false,
       petHere: false,
       canShadowSpin: false,
+      doors: [],
+      oracle: null,
       decoy: false,
       won: false,
     };
@@ -1326,6 +1739,99 @@ export class Game {
   }
 
   /** in the dark you may spin again instead of sailing anywhere */
+  /**
+   * Whether this captain has worked out WHICH of the three shafts goes down.
+   *
+   * All three are always open to everyone — this is knowledge, not a key. Two
+   * ways to get it: the ash dockers sell it, or you swallow enough dark and
+   * work it out yourself. Known is known; it never goes away again.
+   */
+  private checkVentSeam(arrival: Arrival): void {
+    const p = this.player;
+    const base = this.map.ventRevealChance;
+    if (base === undefined || p.deepDoorOpen) return;
+    // climbs with every spin you have ever taken down here, so persistence
+    // always pays eventually and a captain is never stuck for good
+    const chance = Math.min(0.95, base + (p.ventSpins - 1) * VENT_REVEAL_STEP);
+    if (this.rng.next() >= chance) return;
+    p.deepDoorOpen = true;
+    arrival.postNotes.push(
+      'You have been staring at the same wall long enough to start seeing what is actually on it.',
+      'Three shafts. You had counted two. The third has no stars at the top of it and never has —',
+      'because it does not go up. You know which one goes down now, and you will know next time too.',
+    );
+    this.log(`${p.name} worked out which shaft goes down.`);
+  }
+
+  /** what the ash dockers want for telling you which shaft goes down, or null if there is nothing to sell */
+  passageDownCost(): number | null {
+    const base = this.map.ventDoorCost;
+    if (base === undefined || this.currentIsland.type !== 'vent') return null;
+    const p = this.player;
+    if (p.deepDoorOpen) return null;
+    // Kaelen's arm is good for more than duels down here: the dockers find him
+    // much more persuasive than they would like to admit
+    return p.gripArmed ? Math.ceil(base / 2) : base;
+  }
+
+  /** buy the one useful fact the ash dockers have */
+  buyPassageDown(): string[] | null {
+    const p = this.player;
+    const cost = this.passageDownCost();
+    if (cost === null || p.gold < cost) return null;
+    const haggled = p.gripArmed;
+    p.gold -= cost;
+    p.stats.goldLost += cost;
+    p.gripArmed = false;
+    p.deepDoorOpen = true;
+    this.log(`${p.name} bought the way down for ${cost} gold.`);
+    this.persist();
+    const notes = [
+      `${cost} gold changes hands. Nobody counts it and nobody writes it down.`,
+      'A docker does not walk you anywhere. She just looks at one of the three shafts, for slightly',
+      'too long, and then goes back to coiling rope. That is the entire transaction.',
+    ];
+    if (haggled) {
+      notes.unshift(
+        'Your arm picks that exact moment to glow. The asking price halves itself without anybody saying a word.',
+      );
+      notes.push('Whatever the arm was saving itself for, it has spent it on this.');
+    }
+    return notes;
+  }
+
+  /**
+   * Pay the smoke. It gives you a distance and nothing else — no heading, no
+   * name. Two readings from two different islands and you can work the rest out
+   * yourself, which is exactly as much help as this game should ever give.
+   */
+  readTheSmoke(): string[] | null {
+    const p = this.player;
+    if (this.currentIsland.type !== 'oracle' || p.gold < ORACLE_COST) return null;
+    this.takeGold(p, ORACLE_COST);
+    const target = this.state.flamingoSeized
+      ? this.state.players.find((q) => q.hasFlamingo)?.islandId
+      : this.state.flamingoAt;
+    this.persist();
+    if (!target) return ['The smoke thins out, shrugs, and goes back up the mountain.'];
+    const d = this.distance(p.islandId, target);
+    this.log(`${p.name} paid the smoke.`);
+    if (d === 0) {
+      return [
+        'The smoke curls down, goes around you once, and stops.',
+        'No sails. None. It is here. It is where you are standing.',
+      ];
+    }
+    if (!Number.isFinite(d)) {
+      return ['The smoke climbs, hesitates, and comes apart. Wherever it is, there is no road to it from here.'];
+    }
+    const moves = d === 1 ? 'One sail' : `${d} sails`;
+    return [
+      `The smoke gathers into something almost like a number and holds it long enough for you to read.`,
+      `${moves}. No more, no less. It does not tell you which way, and you get the strong impression it finds that funny.`,
+    ];
+  }
+
   shadowSpin(): Arrival {
     const arrival: Arrival = {
       island: this.currentIsland,
@@ -1339,6 +1845,8 @@ export class Game {
       flamingoHere: false,
       petHere: false,
       canShadowSpin: false,
+      doors: [],
+      oracle: null,
       decoy: false,
       won: false,
     };
@@ -1484,6 +1992,26 @@ export class Game {
   }
 
   /** hops from a to b following the currents, or Infinity if the sea says no */
+  /**
+   * Neighbours for measuring distance — currents AND doors.
+   *
+   * Doors count unconditionally here, including the Vent's seam, even for a
+   * captain who has not found it. That is deliberate: the oracle and the pink
+   * compass are supposed to answer "how far", and the honest answer counts the
+   * road you will eventually take. Counting only currents would put the deep at
+   * infinity and silently break both of them on the Caldera.
+   */
+  private neighbours(id: string): string[] {
+    const out = this.exits(id).map((e) => e.to);
+    const partner = this.state.chamberPairs[id];
+    if (partner) out.push(partner);
+    const shaft = this.state.deepExits[id];
+    if (shaft) out.push(shaft);
+    const deep = this.map.deepIsles?.[0];
+    if (deep && this.island(id).type === 'vent') out.push(deep);
+    return out;
+  }
+
   private distance(from: string, to: string): number {
     if (from === to) return 0;
     const seen = new Set<string>([from]);
@@ -1493,11 +2021,11 @@ export class Game {
       steps++;
       const next: string[] = [];
       for (const id of frontier) {
-        for (const e of this.exits(id)) {
-          if (seen.has(e.to)) continue;
-          if (e.to === to) return steps;
-          seen.add(e.to);
-          next.push(e.to);
+        for (const to2 of this.neighbours(id)) {
+          if (seen.has(to2)) continue;
+          if (to2 === to) return steps;
+          seen.add(to2);
+          next.push(to2);
         }
       }
       frontier = next;
@@ -1831,30 +2359,107 @@ export class Game {
     return { notes, reveals };
   }
 
+  /**
+   * Does this ability need the player to name a heading before it can fire?
+   * Only Ines's does — she is measuring a specific bearing, not looking around.
+   */
+  static abilityNeedsDirection(kind: AbilityKind): boolean {
+    return kind === 'reckon';
+  }
+
   /** use the character ability (except Myrrha's coin, which is respinLast) */
-  useAbility(): { notes: string[]; reveals: Reveal[] } {
+  useAbility(dir?: Dir): { notes: string[]; reveals: Reveal[] } {
     const p = this.player;
     const character = characterById(p.characterId);
     if (p.abilityCooldown > 0) return { notes: ['Not ready yet.'], reveals: [] };
 
     const notes: string[] = [];
     let reveals: Reveal[] = [];
+    const here = this.currentIsland;
 
     switch (character.ability.kind) {
       case 'sense':
         reveals = this.senseSurroundings();
         notes.push('Lysandra closes her eyes. The leaves whisper back — write it down!');
+        // the Caldera reading: there are no leaves down here, but the ash holds
+        // a shape of where the humming goes, which is worth more than scenery
+        if (here.type === 'chamber') {
+          const partnerId = this.state.chamberPairs[p.islandId];
+          if (partnerId && !p.knownChambers.includes(p.islandId)) {
+            p.knownChambers.push(p.islandId, partnerId);
+            notes.push(
+              `The ash on the glass remembers every captain who has stepped through. This one comes out at ${this.island(partnerId).name}.`,
+            );
+          }
+        }
         break;
       case 'grip':
         p.gripArmed = true;
         notes.push('Kaelen’s arm pulses pink. The next duel is already won.');
+        if (here.type === 'vent') {
+          notes.push('The ash dockers look at the arm, then at each other. Their price for the passage down has just halved.');
+        }
         break;
       case 'stormstep':
         p.stormstepArmed = true;
         notes.push('Dravos calls the storm. This turn, the currents obey HIM.');
+        // the Caldera reading: every current into the Vent is one-way, so the
+        // storm is a way back out of a place that has no way out
+        if (here.type === 'vent') {
+          notes.push('Even the drain. Every current that brought you here will run backwards for exactly one sail.');
+        }
         break;
       case 'coin':
         return { notes: ['Flip the coin right after a wheel spin to renegotiate fate.'], reveals: [] };
+      case 'ashwalk':
+        if (here.type !== 'vent') {
+          return {
+            notes: [
+              'Caldrin puts a hand flat on the rock and listens. Nothing. There are no tubes under this island —',
+              'save it for the Vent, where the tunnels actually go somewhere.',
+            ],
+            reveals: [],
+          };
+        }
+        p.ashwalkArmed = true;
+        p.stats.shaftsRead++;
+        // he hatched down here. Nobody has to sell HIM the way out, and nobody
+        // has to wait for the dark to let it slip either.
+        const firstTime = !p.deepDoorOpen;
+        p.deepDoorOpen = true;
+        notes.push(
+          'Caldrin walks up to each shaft in turn, puts his head in it, and breathes.',
+          firstTime
+            ? 'He has known which one goes down since before he could walk. The others paid for this.'
+            : 'All three are labelled now, for him — including which side of the caldera each one surfaces on.',
+        );
+        break;
+      case 'reckon': {
+        if (!dir) return { notes: ['Name a heading first.'], reveals: [] };
+        const exit = this.exits(p.islandId, false, p.floeArmed).find((e) => e.dir === dir);
+        if (!exit) {
+          notes.push(
+            `Ines runs the numbers ${DIR_LABEL[dir].toLowerCase()} and gets an answer she does not like: there is no road that way at all.`,
+          );
+          break;
+        }
+        // the whole point of dead reckoning: she gets the KIND of place, never
+        // the name of it, because arithmetic does not know names
+        const target = this.island(exit.to);
+        p.stats.reckonings++;
+        reveals = [{ dir, name: TYPE_NOUN[target.type], vibe: VIBES[target.type] ?? 'it is hard to say', depth: 1 }];
+        notes.push(
+          `Speed, heading, time. Ines works it through twice and writes down what is ${DIR_LABEL[dir].toLowerCase()} of here — what sort of place, not which one.`,
+        );
+        break;
+      }
+      case 'floe':
+        p.floeArmed = true;
+        notes.push(
+          'Sila reads the water the way other captains read a chart, and finds the places it will hold.',
+          'For this turn the polar currents run both ways for her — including the ones that only ever run one.',
+        );
+        break;
     }
 
     p.abilityCooldown = character.ability.cooldown;
@@ -1876,8 +2481,10 @@ export class Game {
     const p = this.player;
 
     if (p.companions.includes('penguin')) {
-      this.giveGold(p, 1);
-      out.gold += 1;
+      // a captain the colonies trust gets paid like one
+      const perk = characterById(p.characterId).ability.kind === 'floe' ? 2 : 1;
+      this.giveGold(p, perk);
+      out.gold += perk;
       out.notes.push('Your penguin drops a fish on the deck and looks proud. +1 gold.');
     }
 
@@ -1901,6 +2508,8 @@ export class Game {
     if (p.abilityCooldown > 0) p.abilityCooldown--;
     p.stormstepArmed = false;
     p.compassArmed = false;
+    p.floeArmed = false;
+    p.ashwalkArmed = false;
 
     if (p.extraTurns > 0) {
       p.extraTurns--;

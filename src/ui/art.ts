@@ -70,6 +70,60 @@ const PALETTES: Record<IslandType, Partial<Palette>> = {
     rock: '#b9cfe0',
     far: '#a8c4d9',
   },
+  springs: {
+    sky: ['#e8f2ee', '#c2dcd6'],
+    sun: '#f7fbf9',
+    sea: '#6fb3b0',
+    seaDeep: '#58938f',
+    foam: '#f7fbf9',
+    sand: '#dcd2bd',
+    grass: '#7fb894',
+    rock: '#9d9d93',
+    far: '#a8c4bd',
+  },
+  oracle: {
+    sky: ['#e8dcc9', '#c9b8a0'],
+    sun: '#f7f0dc',
+    sea: '#7fa8b3',
+    seaDeep: '#628693',
+    sand: '#d9c9a8',
+    grass: '#9db88f',
+    rock: '#a89d8a',
+    far: '#b3a893',
+  },
+  vent: {
+    sky: ['#231c22', '#4a333a'],
+    sun: '#ff9d5c',
+    sea: '#1c1620',
+    seaDeep: '#140f18',
+    foam: '#5c3d3a',
+    sand: '#33282c',
+    grass: '#2a2126',
+    rock: '#1f1a1f',
+    far: '#1a1419',
+  },
+  chamber: {
+    sky: ['#dcd9f0', '#b3b0d9'],
+    sun: '#f2f0ff',
+    sea: '#7f8fc2',
+    seaDeep: '#6472a3',
+    foam: '#f0eeff',
+    sand: '#c9c6dc',
+    grass: '#9d9dc2',
+    rock: '#8f8caa',
+    far: '#a8a5c9',
+  },
+  deep: {
+    sky: ['#2a2033', '#4a3348'],
+    sun: '#ffb0c8',
+    sea: '#1f1a2a',
+    seaDeep: '#171324',
+    foam: '#6b4a60',
+    sand: '#3a2d3d',
+    grass: '#2f2638',
+    rock: '#241e2d',
+    far: '#201a28',
+  },
   flamingo: { sky: ['#ffd6e6', '#ffb0c8'], grass: '#8fd0a0', sand: '#f0dcae', far: '#d99fbd' },
 };
 
@@ -562,6 +616,152 @@ function decorations(type: IslandType, rng: Rng, pal: Palette): string {
          <ellipse cx="66" cy="176" rx="18" ry="5" fill="#f7fbff" opacity="0.8"/>` +
         gull(96, 60, 0.8, 'fly-slower')
       );
+
+    // ------------------------------------------------------------ springs
+    case 'springs': {
+      // steaming pools in a stone rim, with the steam actually going up
+      const pools = [
+        { x: 136, y: 148, r: 24 },
+        { x: 188, y: 144, r: 17 },
+        { x: 224, y: 150, r: 13 },
+      ];
+      return (
+        pools
+          .map(
+            (q) =>
+              `<ellipse cx="${q.x}" cy="${q.y}" rx="${q.r}" ry="${q.r * 0.36}" fill="#8a8a80" opacity="0.5"/>
+               <ellipse cx="${q.x}" cy="${q.y - 1}" rx="${q.r - 3}" ry="${(q.r - 3) * 0.34}" fill="#7fc9c2"/>
+               <ellipse cx="${q.x}" cy="${q.y - 2}" rx="${(q.r - 3) * 0.55}" ry="${(q.r - 3) * 0.2}" fill="#b3e4de" opacity="0.8"/>`,
+          )
+          .join('') +
+        `<g stroke="#f7fbf9" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.5" class="sway">
+           <path d="M132 138 q -7 -14 2 -26 q 7 -11 1 -21"/>
+           <path d="M144 140 q 6 -12 -1 -23"/>
+           <path d="M188 134 q -6 -12 2 -22"/>
+           <path d="M224 142 q 5 -10 -1 -18"/>
+         </g>` +
+        rockShape(100, 150, 1.1, pal.rock) +
+        rockShape(258, 148, 0.85, pal.rock) +
+        pine(272, 146, 0.7, '#5f8d78') +
+        gull(252, 64, 0.8, 'fly-slower')
+      );
+    }
+
+    // ------------------------------------------------------------- oracle
+    case 'oracle': {
+      // a cleft in the rock, breathing out, and somebody paid to listen to it
+      const uid = nextUid();
+      return (
+        `<defs>
+           <linearGradient id="${uid}v" x1="0" y1="1" x2="0" y2="0">
+             <stop offset="0" stop-color="#f7f0dc" stop-opacity="0.8"/>
+             <stop offset="1" stop-color="#f7f0dc" stop-opacity="0"/>
+           </linearGradient>
+         </defs>
+         <path d="M110 150 L150 92 L176 150 Z" fill="${pal.rock}" stroke="#8f8471" stroke-width="1.6"/>
+         <path d="M168 150 L206 104 L238 150 Z" fill="${shift(pal.rock, 0, -0.06)}" stroke="#8f8471" stroke-width="1.6"/>
+         <path d="M176 150 Q 180 128 186 150 Z" fill="#2f2822" opacity="0.7"/>
+         <path d="M170 146 Q 158 110 184 78 Q 200 56 188 30 L204 30 Q 214 58 196 82 Q 176 112 192 146 Z" fill="url(#${uid}v)" class="sway"/>
+         <g transform="translate(246,150)">
+           <path d="M-9 0 L-3 -16 M9 0 L3 -16 M0 0 L0 -16" stroke="#8a7d5c" stroke-width="2.2" stroke-linecap="round"/>
+           <ellipse cx="0" cy="-18" rx="10" ry="4" fill="#b39d6b"/>
+           <path d="M-4 -22 q 4 -8 8 -2" stroke="#f7f0dc" stroke-width="2" fill="none" opacity="0.7" class="sway"/>
+         </g>` +
+        tinyFigure(268, 150, 0.9, '#6b5b45') +
+        gull(96, 58, 0.7, 'fly-slower')
+      );
+    }
+
+    // --------------------------------------------------------------- vent
+    case 'vent': {
+      // everything slopes inward and the light comes from underneath
+      const uid = nextUid();
+      return (
+        `<defs>
+           <radialGradient id="${uid}g" cx="0.5" cy="0.5" r="0.5">
+             <stop offset="0" stop-color="#ffb06b" stop-opacity="0.95"/>
+             <stop offset="0.45" stop-color="#e8622f" stop-opacity="0.55"/>
+             <stop offset="1" stop-color="#e8622f" stop-opacity="0"/>
+           </radialGradient>
+         </defs>
+         <path d="M40 150 L120 104 L240 104 L320 150 Z" fill="#1a1419"/>
+         <path d="M120 104 L150 120 L210 120 L240 104 Z" fill="#120e14"/>
+         <ellipse cx="180" cy="122" rx="42" ry="13" fill="#0d0a10"/>
+         <ellipse cx="180" cy="122" rx="52" ry="22" fill="url(#${uid}g)" class="pulse"/>
+         <ellipse cx="180" cy="122" rx="24" ry="7" fill="#ff8a3d" opacity="0.8" class="pulse"/>
+         <g stroke="#ff7a3d" stroke-width="2" fill="none" opacity="0.45">
+           <path d="M150 128 L132 150 M172 130 L166 150 M196 130 L202 150 M214 127 L232 150"/>
+         </g>
+         <g stroke="#3a2f33" stroke-width="2.4" fill="none" stroke-linecap="round">
+           <path d="M64 148 L84 128 M300 148 L278 130"/>
+         </g>
+         <g stroke="#2a2126" stroke-width="7" fill="none" opacity="0.7">
+           <path d="M30 162 Q 110 150 180 150 Q 250 150 330 162"/>
+         </g>
+         <g stroke="#6b4a3a" stroke-width="2.6" fill="none" opacity="0.6" class="sway">
+           <path d="M150 104 q -8 -22 4 -40"/>
+           <path d="M212 104 q 7 -18 -2 -34"/>
+         </g>`
+      );
+    }
+
+    // ------------------------------------------------------------ chamber
+    case 'chamber': {
+      // a glass room that is humming, and a door on the far wall that does not
+      // open onto this island
+      const uid = nextUid();
+      return (
+        `<defs>
+           <linearGradient id="${uid}c" x1="0" y1="0" x2="0" y2="1">
+             <stop offset="0" stop-color="#f2f0ff" stop-opacity="0.85"/>
+             <stop offset="1" stop-color="#9d9dc2" stop-opacity="0.45"/>
+           </linearGradient>
+         </defs>
+         <path d="M132 150 L132 98 Q 180 76 228 98 L228 150 Z" fill="url(#${uid}c)" stroke="#8f8caa" stroke-width="1.8"/>
+         <path d="M132 112 L228 112 M132 130 L228 130 M158 98 L158 150 M202 98 L202 150" stroke="#b3b0d9" stroke-width="1.2" opacity="0.8"/>
+         <path d="M168 150 L168 118 Q 180 112 192 118 L192 150 Z" fill="#3a3850" opacity="0.75"/>
+         <g class="pulse" stroke="#dcd9f0" stroke-width="2" fill="none" opacity="0.7">
+           <ellipse cx="180" cy="134" rx="22" ry="8"/>
+           <ellipse cx="180" cy="134" rx="34" ry="13" opacity="0.5"/>
+           <ellipse cx="180" cy="134" rx="46" ry="18" opacity="0.3"/>
+         </g>
+         <path d="M104 150 L120 126 L136 150 Z" fill="${pal.rock}"/>
+         <path d="M224 150 L242 130 L258 150 Z" fill="${shift(pal.rock, 0, -0.05)}"/>` +
+        rockShape(276, 149, 0.8, pal.rock) +
+        gull(88, 62, 0.7, 'fly-slower')
+      );
+    }
+
+    // --------------------------------------------------------------- deep
+    case 'deep': {
+      // a low ceiling a long way underground, still water, and pink light that
+      // has absolutely no business being down here
+      const uid = nextUid();
+      return (
+        `<defs>
+           <radialGradient id="${uid}d" cx="0.5" cy="0" r="0.8">
+             <stop offset="0" stop-color="#ffb0c8" stop-opacity="0.5"/>
+             <stop offset="1" stop-color="#ffb0c8" stop-opacity="0"/>
+           </radialGradient>
+         </defs>
+         <path d="M20 40 L340 40 L340 86 Q 260 74 180 80 Q 100 86 20 72 Z" fill="#171324"/>
+         <g fill="#201a28">
+           <path d="M70 72 L78 100 L86 74 Z"/>
+           <path d="M130 78 L136 104 L143 79 Z"/>
+           <path d="M226 78 L232 98 L239 77 Z"/>
+           <path d="M286 70 L293 96 L300 72 Z"/>
+         </g>
+         <ellipse cx="180" cy="96" rx="130" ry="56" fill="url(#${uid}d)" class="pulse"/>
+         <path d="M40 150 Q 110 136 180 138 Q 250 140 320 150 Z" fill="#2f2638"/>
+         <ellipse cx="180" cy="146" rx="84" ry="13" fill="#3a2d4a" opacity="0.8"/>
+         <ellipse cx="180" cy="145" rx="58" ry="8" fill="#4a3a5c" opacity="0.7"/>
+         <g stroke="#6b4a60" stroke-width="1.4" fill="none" opacity="0.6">
+           <path d="M120 148 q 60 -6 120 0"/>
+         </g>` +
+        rockShape(84, 150, 1.1, '#241e2d') +
+        rockShape(272, 148, 0.9, '#241e2d')
+      );
+    }
 
     // ----------------------------------------------------------- flamingo
     case 'flamingo':

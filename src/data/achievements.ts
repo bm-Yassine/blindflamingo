@@ -3,12 +3,17 @@ import type { GameState, PlayerState } from '../engine/state';
 // Titles handed out on the ending screen — a reason to read the last card
 // together instead of closing the tab.
 //
-// The four signature titles are deliberately tuned against each other rather
+// The seven signature titles are deliberately tuned against each other rather
 // than picked by feel: measured over 300 solo games each, with the captain
 // using their ability every time it came off cooldown. They used to range from
 // 33% (Dravos) to 94% (Lysandra, whose median was three times her own bar);
 // the thresholds now sit near each distribution's upper third, so every one of
 // them is a stretch and roughly the same size of stretch.
+//
+// Four of them had to be measured under a DELIBERATE policy rather than a
+// random walk, because the ability picks a direction and a random walker never
+// uses it on purpose: Dravos (22% random vs 51% deliberate at his old bar),
+// Sila, Caldrin and Ines. Measured properly they all land between 33% and 42%.
 //
 // Two kinds: anyone can earn the general ones, while each captain has a single
 // signature title that only they can get, tied to the thing their ability is
@@ -62,6 +67,31 @@ export const ACHIEVEMENTS: Achievement[] = [
     characterId: 'myrrha',
     rare: true,
     earned: (p) => p.stats.respins >= 9,
+  },
+
+  {
+    id: 'readTheDrain',
+    name: 'Read the Drain',
+    description: 'Name the Vent’s three shafts five times over.',
+    characterId: 'caldrin',
+    rare: true,
+    earned: (p) => p.stats.shaftsRead >= 5,
+  },
+  {
+    id: 'byTheNumbers',
+    name: 'By the Numbers',
+    description: 'Work out thirty-five bearings without sailing one of them.',
+    characterId: 'ines',
+    rare: true,
+    earned: (p) => p.stats.reckonings >= 35,
+  },
+  {
+    id: 'whereItHolds',
+    name: 'Where It Holds',
+    description: 'Cross four polar currents the way they do not run.',
+    characterId: 'sila',
+    rare: true,
+    earned: (p) => p.stats.polarCrossings >= 4,
   },
 
   // ----------------------------------------------------- for anyone

@@ -1,7 +1,7 @@
 import { el, $, $$, esc } from './dom';
 import { portraitSVG } from './art';
-import { CHARACTERS } from '../data/characters';
-import { MAPS } from '../data/maps';
+import { CHARACTERS, charactersForMap } from '../data/characters';
+import { MAPS, mapById } from '../data/maps';
 import { END_MODES } from '../engine/types';
 import type { EndMode } from '../engine/types';
 import { sfx } from './sound';
@@ -9,17 +9,23 @@ import { sfx } from './sound';
 export interface SetupResult {
   mapId: string;
   endMode: EndMode;
-  players: { name: string; characterId: string }[];
+  players: { name: string; characterId: string; portId?: string }[];
 }
 
 // No name-typing: you pick a captain and you ARE that captain.
 
 export function setupScreen(onStart: (r: SetupResult) => void, onBack: () => void): HTMLElement {
-  let step = 0; // 0 player count, 1 map, 2 captains
+  let step = 0; // 0 player count, 1 map, 2 captains, 3 home ports (some maps only)
   let playerCount = 2;
   let mapId = MAPS[0].id;
   let endMode: EndMode = 'home';
   let picks: string[] = []; // characterId per player, in picking order
+  let portPicks: string[] = []; // islandId per player, same order — only on maps with ports
+
+  /** the captains this map will actually let you sail */
+  const roster = (): typeof CHARACTERS => charactersForMap(mapId);
+  /** the home ports this map offers, if it offers a choice at all */
+  const portsOf = (): string[] => mapById(mapId).ports ?? [];
 
   const root = el(`<div class="screen setup-screen"><div class="setup-inner"></div></div>`);
   const inner = $(root, '.setup-inner');
@@ -27,7 +33,20 @@ export function setupScreen(onStart: (r: SetupResult) => void, onBack: () => voi
   function renderStep(): void {
     if (step === 0) renderPlayers();
     else if (step === 1) renderMaps();
-    else renderCharacters();
+    else if (step === 2) renderCharacters();
+    else renderPorts();
+  }
+
+  /** hand the finished party over, with whatever ports were chosen */
+  function setSail(): void {
+    onStart({
+      mapId,
+      endMode,
+      players: picks.map((characterId, i) => {
+        const c = CHARACTERS.find((x) => x.id === characterId)!;
+        return { name: c.name, characterId, portId: portPicks[i] };
+      }),
+    });
   }
 
   function nav(label: string): string {
@@ -114,6 +133,7 @@ export function setupScreen(onStart: (r: SetupResult) => void, onBack: () => voi
     $(inner, '[data-act="next"]').addEventListener('click', () => {
       step = 2;
       picks = [];
+      portPicks = [];
       sfx.sail();
       renderStep();
     });
@@ -131,10 +151,10 @@ export function setupScreen(onStart: (r: SetupResult) => void, onBack: () => voi
       <div class="setup-nav">
         <button class="btn ghost" data-act="back">‹ Back</button>
         <h2>${done ? 'The party is ready' : `Player ${picks.length + 1} — pick your captain`}</h2>
-        ${done ? '<button class="btn glow" data-act="start">Set Sail 🦩</button>' : '<span></span>'}
+        ${done ? `<button class="btn glow" data-act="start">${esc(nextLabel())}</button>` : '<span></span>'}
       </div>
       <div class="char-cards">
-        ${CHARACTERS.map((c) => {
+        ${roster().map((c) => {
           const takenBy = picks.indexOf(c.id);
           const taken = takenBy !== -1;
           return `
@@ -151,8 +171,12 @@ export function setupScreen(onStart: (r: SetupResult) => void, onBack: () => voi
       </div>
       ${
         done
-          ? `<button class="btn big glow" data-act="start">Set Sail 🦩</button>`
-          : `<p class="soft center">each captain sails once — no sharing</p>`
+          ? `<button class="btn big glow" data-act="start">${esc(nextLabel())}</button>`
+          : `<p class="soft center">each captain sails once — no sharing${
+              roster().length < CHARACTERS.length
+                ? ' · some captains only sail certain waters'
+                : ''
+            }</p>`
       }
     `;
 
@@ -165,19 +189,91 @@ export function setupScreen(onStart: (r: SetupResult) => void, onBack: () => voi
     );
     inner.querySelectorAll('[data-act="start"]').forEach((start) =>
       start.addEventListener('click', () => {
-        onStart({
-          mapId,
-          endMode,
-          players: picks.map((characterId) => {
-            const c = CHARACTERS.find((c) => c.id === characterId)!;
-            return { name: c.name, characterId };
-          }),
-        });
+        if (portsOf().length > 0) {
+          step = 3;
+          portPicks = [];
+          sfx.sail();
+          renderStep();
+        } else {
+          setSail();
+        }
       }),
     );
     $(inner, '[data-act="back"]').addEventListener('click', () => {
       step = 1;
       renderStep();
+    });
+  }
+
+  /** maps with a choice of home port need one more step before anyone sails */
+  function nextLabel(): string {
+    return portsOf().length > 0 ? 'Choose your Ports ›' : 'Set Sail 🦩';
+  }
+
+  // ---------------------------------------------------------- step 3
+  //
+  // Only on maps that offer it. The port you pick is both where you cast off
+  // AND where the bird has to come back to, so four captains finish in four
+  // different corners of the world and nobody can camp a single home island.
+
+  function renderPorts(): void {
+    const ports = portsOf();
+    const map = mapById(mapId);
+    const done = portPicks.length === playerCount;
+    const whose = picks[portPicks.length];
+    const captain = whose ? CHARACTERS.find((c) => c.id === whose) : undefined;
+
+    inner.innerHTML = `
+      <div class="setup-nav">
+        <button class="btn ghost" data-act="back">‹ Back</button>
+        <h2>${
+          done
+            ? 'Every captain has a home'
+            : `${esc(captain?.name ?? 'Captain')} — where do you sail from?`
+        }</h2>
+        ${done ? '<button class="btn glow" data-act="start">Set Sail 🦩</button>' : '<span></span>'}
+      </div>
+      <p class="soft center">this is also where you must bring the Flamingo back to</p>
+      <div class="port-cards">
+        ${ports
+          .map((id) => {
+            const isle = map.islands.find((i) => i.id === id)!;
+            const takenBy = portPicks.indexOf(id);
+            const taken = takenBy !== -1;
+            return `
+            <button class="port-card ${taken ? 'taken' : ''}" data-port="${id}" ${taken || done ? 'disabled' : ''}>
+              <h3>${esc(isle.name)}</h3>
+              <p class="story">${esc(isle.blurb)}</p>
+              ${taken ? `<span class="taken-by">⛵ ${esc(CHARACTERS.find((c) => c.id === picks[takenBy])?.name ?? `Player ${takenBy + 1}`)}</span>` : ''}
+            </button>`;
+          })
+          .join('')}
+      </div>
+      ${
+        done
+          ? `<button class="btn big glow" data-act="start">Set Sail 🦩</button>`
+          : `<p class="soft center">one port each — no two captains share a home</p>`
+      }
+    `;
+
+    $$(inner, '[data-port]').forEach((b) =>
+      b.addEventListener('click', () => {
+        portPicks.push(b.dataset.port!);
+        sfx.coin();
+        renderPorts();
+      }),
+    );
+    inner.querySelectorAll('[data-act="start"]').forEach((start) =>
+      start.addEventListener('click', () => setSail()),
+    );
+    $(inner, '[data-act="back"]').addEventListener('click', () => {
+      if (portPicks.length > 0) {
+        portPicks.pop();
+        renderPorts();
+      } else {
+        step = 2;
+        renderStep();
+      }
     });
   }
 
