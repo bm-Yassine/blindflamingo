@@ -23,7 +23,7 @@ export const CHARACTERS: CharacterDef[] = [
     ability: {
       name: 'Cursed Grip',
       description:
-        'The arm remembers how to win. Automatically win your next rock-paper-scissors duel.',
+        'The arm remembers how to win. Automatically win your next duel for gold — whatever the game, whatever they threw. It has no say in a duel for the Flamingo; that is the bird’s business.',
       kind: 'grip',
       cooldown: 5,
     },
@@ -59,7 +59,11 @@ export const CHARACTERS: CharacterDef[] = [
       description:
         'Ride the lightning against the tide. This turn you may sail one-way currents backwards.',
       kind: 'stormstep',
-      cooldown: 4,
+      // 4 -> 3: measured at 21.0% of four-handed Caldera games against a 25%
+      // share, and the weakest captain there. The storm is the only power whose
+      // value depends entirely on there being a one-way current worth breaking
+      // nearby, so it needs to come round often enough to catch one.
+      cooldown: 3,
     },
     colors: { main: '#8a6d3b', accent: '#7fd4ff' },
   },
@@ -94,12 +98,16 @@ export const CHARACTERS: CharacterDef[] = [
     ability: {
       name: 'Walk the Tubes',
       description:
-        'The drain is a road if you were born at the bottom of it. Sail out of the Vent under your own power, and choose which half of the caldera you surface in.',
+        'He hatched at the bottom of the drain. In the Vent, he knows on sight which shaft goes down — nobody has to sell it to him — and while he is reading them he can tell which of the other two surfaces north and which south.',
       kind: 'ashwalk',
       cooldown: 9,
     },
     colors: { main: '#3a2f33', accent: '#ff7a3d' },
     maps: ['caldera'],
+    // He never has to buy the way down, so he does not start with the money to
+    // buy it with. Measured at +6 to +7 points over a fair share on his own
+    // map; knowing the shaft from the first turn is worth about one purse.
+    startingGold: 5,
   },
 
   // ------------------------------------------------------------------ Earth
@@ -115,7 +123,7 @@ export const CHARACTERS: CharacterDef[] = [
     ability: {
       name: 'Dead Reckoning',
       description:
-        'Name a direction. The arithmetic tells you what sort of place lies that way — a port, a waste, a contest, nothing at all — without your having to go and find out.',
+        'Name a heading and she works the whole course: the next three places along it, in order, and what sort each one is — a port, a waste, a contest, nothing at all. Never their names. Narrow and deep, where the leaves are wide and shallow.',
       kind: 'reckon',
       cooldown: 4,
     },

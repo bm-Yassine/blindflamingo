@@ -18,20 +18,26 @@ export interface MenuActions {
 const HOW_TO_PLAY = `
   <h3>How to play</h3>
   <p>Somewhere out there stands the <b>Flamingo of Dawn</b>. Find it, take it,
-  and get it home before anyone takes it off you.</p>
+  and carry it home before anyone takes it off you.</p>
   <ul>
     <li><b>You never see the map.</b> That is the whole game — draw your own as you sail.</li>
     <li>On your turn, pick a compass direction and sail. Every island does something
-      when you land.</li>
+      when you land. Greyed-out directions have no current.</li>
     <li>Land on the Flamingo's island and you will <b>see it standing there</b>.
       <b>Click it</b> to take it.</li>
     <li>Once someone has it, <b>every other compass points at them</b>. Catch them
       and you duel for the bird.</li>
     <li>Meet another captain anywhere else and you choose: <b>fight</b> them, or
       <b>make a pact</b>.</li>
+    <li><b>Home is printed on your card</b> — 🏠 under your gold. On two of the maps
+      every captain has a different one, so nobody can camp a single island.</li>
+    <li>Some places have no current out, only <b>doors</b>. They appear as buttons
+      under the compass when there are any.</li>
   </ul>
+  <p class="soft">There is no clock and no timer — this is a game for an evening on a
+  sofa. Take as long as you like over a heading; the others are drawing their maps anyway.</p>
   <p class="soft">That is enough to start. Everything else — items, wheels, duels,
-  the dark — is in the 📖 Almanac, and the game explains things as they happen.</p>
+  the dark — is in the 📖 Almanac, which has a page for whichever map you pick.</p>
 `;
 
 export function menuScreen(actions: MenuActions): HTMLElement {
@@ -46,6 +52,7 @@ export function menuScreen(actions: MenuActions): HTMLElement {
       </div>
       <h1 class="title">Blind<span>Flamingo</span></h1>
       <p class="tagline">The isles are shattered. The map is not what you think.</p>
+      <p class="tagline-sub">Four waters, seven captains, one bird who will not come when called.</p>
       <div class="menu-buttons">
         <button class="btn big" data-act="new">New Voyage</button>
         ${hasSave ? '<button class="btn big ghost" data-act="continue">Continue Voyage</button>' : ''}

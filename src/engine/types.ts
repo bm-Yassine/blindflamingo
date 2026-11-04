@@ -150,14 +150,14 @@ export const END_MODES: EndModeDef[] = [
     name: 'Carry it home',
     blurb: 'The full voyage.',
     detail:
-      'Finding the bird is only half of it. Every other compass turns pink and points at you, and you still have to get back to the home island with it.',
+      'Finding the bird is only half of it. Every other compass turns pink and points at you, and you still have to carry it back to your own home — which on some maps is a different island for every captain.',
   },
   {
     id: 'find',
     name: 'First to find it',
     blurb: 'Short and sharp.',
     detail:
-      'Whoever puts a hand on the Flamingo wins on the spot. Good for one quick round, or for players who do not want to be hunted across the sea.',
+      'Whoever puts a hand on the Flamingo wins on the spot. Good for a shorter evening, or for players who would rather not be hunted across the sea.',
   },
 ];
 
@@ -190,6 +190,12 @@ export interface CharacterDef {
    * none of them make sense on the others' maps.
    */
   maps?: string[];
+  /**
+   * Purse at the start of the voyage, when it is not the usual one. A balance
+   * lever for a captain whose power saves them money: Caldrin never has to buy
+   * the way down, so he does not get the money to buy it with.
+   */
+  startingGold?: number;
 }
 
 // ------------------------------------------------------------------ items

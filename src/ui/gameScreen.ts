@@ -234,7 +234,9 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
           : `🦩 <b>${esc(hint.carrierName)}</b> carries the Flamingo — but no current from here reaches them.`;
     } else if (s.flamingoSeized && v.hasFlamingo) {
       banner.classList.remove('hidden');
-      banner.innerHTML = `🦩 You are carrying the Flamingo. Everyone can see you. <b>Get it home.</b>`;
+      banner.innerHTML =
+        `🦩 You are carrying the Flamingo. Everyone can see you. ` +
+        `<b>Carry it to ${esc(game.island(p.homeId).name)}.</b>`;
     } else {
       banner.classList.add('hidden');
       banner.innerHTML = '';
@@ -247,6 +249,10 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
       <div class="who-info">
         <b>${esc(p.name)}</b> <small>${esc(c.epithet)}</small>
         <div class="gold">${uiIcon('gold', 18)} ${v.gold} gold</div>
+        <div class="home-note" title="This is where you must bring the Flamingo. Every captain has their own.">
+          🏠 home: <b>${esc(game.island(p.homeId).name)}</b>${
+            p.islandId === p.homeId ? ' <small>— you are standing in it</small>' : ''
+          }</div>
         ${
           v.companions.length > 0 || v.allies.length > 0
             ? `<div class="companions">${v.companions
@@ -1038,15 +1044,33 @@ export function gameScreen(game: Game, actions: GameScreenActions): HTMLElement 
     update();
   }
 
-  /** step through a glass chamber, a shaft, or the thing under the Vent */
+  /**
+   * Step through a glass chamber, a shaft, or the thing under the Vent.
+   *
+   * This has to do everything sailing does — the sail-off, then swap the island
+   * art BEFORE playing the arrival. Skipping that leaves the old island on
+   * screen, which is not merely cosmetic: the Flamingo and the hidden animal are
+   * drawn by showIsland, so without it a captain who takes a door onto the bird
+   * can see it in the narration and has nothing to click.
+   */
   async function handleDoor(index: number): Promise<void> {
     if (busy || game.state.phase !== 'review') return;
     const door = game.doorsHere()[index];
     if (!door) return;
     busy = true;
     clearFeed();
+    sfx.sail();
     update();
-    await playArrival(game.stepThrough(door.kind, door.slot));
+
+    await playSailOff();
+
+    const arrival = game.stepThrough(door.kind, door.slot);
+    lastSpins = [];
+
+    await showIsland(arrival.travel?.to ?? game.player.islandId, null);
+    update();
+
+    await playArrival(arrival);
     busy = false;
     update();
   }

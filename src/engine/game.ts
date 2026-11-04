@@ -304,7 +304,14 @@ const HIDEABLE_COMPANIONS = ['chartParrot', 'luckyCrab', 'shipCat'];
  * spin a captain has taken down there, ever. The dark is bad at keeping secrets
  * from somebody who will not leave.
  */
-const VENT_REVEAL_STEP = 0.06;
+// Raised from 0.06 after measuring: the dark used to take about three and a
+// half spins to give the shaft away, and every one of those spins is a captain
+// sitting in a hole losing gold, which is the least cosy thing on the map. It
+// was also most of why Caldrin ran away with the Caldera — he skips all of it.
+const VENT_REVEAL_STEP = 0.12;
+
+/** how many islands deep along one bearing Ines's arithmetic reaches */
+const RECKON_DEPTH = 3;
 
 const MAX_CHAINED_SPINS = 4;
 const DUEL_GAME_IDS: DuelGameId[] = ['rps', 'tide', 'dive'];
@@ -435,7 +442,7 @@ export class Game {
         id: idx,
         name: p.name,
         characterId: p.characterId,
-        gold: STARTING_GOLD,
+        gold: characterById(p.characterId).startingGold ?? STARTING_GOLD,
         items: [],
         companions: [],
         cosmetics: [],
@@ -1512,8 +1519,10 @@ export class Game {
       won: false,
     };
 
-    // the cursed arm does not care what anybody threw
-    if (p.gripArmed) {
+    // The cursed arm does not care what anybody threw — but it has no say in
+    // who the Flamingo goes to. A duel for the bird is the bird's business.
+    const curseCounts = setup.kind !== 'steal';
+    if (p.gripArmed && curseCounts) {
       p.gripArmed = false;
       p.stats.gripWins++;
       if (outcome !== 'win') {
@@ -1522,13 +1531,19 @@ export class Game {
       } else {
         result.notes.push('The cursed arm relaxes. You had that one anyway.');
       }
-    } else if (other?.gripArmed) {
+    } else if (other?.gripArmed && curseCounts) {
       other.gripArmed = false;
       other.stats.gripWins++;
       if (outcome !== 'lose') {
         outcome = 'lose';
         result.notes.push(`${other.name}’s cursed arm flares pink and rewrites the result.`);
       }
+    } else if (setup.kind === 'steal' && (p.gripArmed || other?.gripArmed)) {
+      // it stays armed: the arm did not spend itself on a fight it cannot fix
+      result.notes.push(
+        'The cursed arm flares pink, reaches for the result — and nothing happens.',
+        'The bird watches it happen. Whatever that curse is for, it is not for deciding this.',
+      );
     }
     result.outcome = outcome;
 
@@ -2406,7 +2421,14 @@ export class Game {
         // the Caldera reading: every current into the Vent is one-way, so the
         // storm is a way back out of a place that has no way out
         if (here.type === 'vent') {
-          notes.push('Even the drain. Every current that brought you here will run backwards for exactly one sail.');
+          // deliberately only the drains, and not the shaft down. Measured: a
+          // storm that reached the deep on a 4-turn cooldown took Dravos to
+          // 37.5% of four-handed games against a 25% share, and made Caldrin's
+          // whole reason for existing — a 9-turn cooldown and one map — pointless.
+          notes.push(
+            'Even the drain. Every current that carried you in here will run backwards for exactly one sail.',
+            'Not the one going down, though. That one is not a current, and it is not his.',
+          );
         }
         break;
       case 'coin':
@@ -2436,20 +2458,39 @@ export class Game {
         break;
       case 'reckon': {
         if (!dir) return { notes: ['Name a heading first.'], reveals: [] };
-        const exit = this.exits(p.islandId, false, p.floeArmed).find((e) => e.dir === dir);
-        if (!exit) {
+        // She projects a course rather than looking around: three islands deep
+        // along ONE bearing, following the current as it actually runs. Narrow
+        // and deep, against Lysandra's wide and shallow.
+        let at = p.islandId;
+        let heading = dir;
+        for (let depth = 1; depth <= RECKON_DEPTH; depth++) {
+          const exit = this.exits(at, false, p.floeArmed).find((e) => e.dir === heading);
+          if (!exit) break;
+          const target = this.island(exit.to);
+          // the KIND of place, never the name: arithmetic does not know names
+          reveals.push({
+            dir,
+            name: TYPE_NOUN[target.type],
+            vibe: VIBES[target.type] ?? 'it is hard to say',
+            depth,
+          });
+          at = exit.to;
+          // if the current bends, she follows it — a course is a course
+          if (!this.exits(at, false, p.floeArmed).some((e) => e.dir === heading)) {
+            const onward = this.exits(at, false, p.floeArmed)[0];
+            if (!onward) break;
+            heading = onward.dir;
+          }
+        }
+        if (reveals.length === 0) {
           notes.push(
             `Ines runs the numbers ${DIR_LABEL[dir].toLowerCase()} and gets an answer she does not like: there is no road that way at all.`,
           );
           break;
         }
-        // the whole point of dead reckoning: she gets the KIND of place, never
-        // the name of it, because arithmetic does not know names
-        const target = this.island(exit.to);
         p.stats.reckonings++;
-        reveals = [{ dir, name: TYPE_NOUN[target.type], vibe: VIBES[target.type] ?? 'it is hard to say', depth: 1 }];
         notes.push(
-          `Speed, heading, time. Ines works it through twice and writes down what is ${DIR_LABEL[dir].toLowerCase()} of here — what sort of place, not which one.`,
+          `Speed, heading, time. Ines works the course ${DIR_LABEL[dir].toLowerCase()} and writes down what she would hit and in what order — what sort of place each one is, never which one.`,
         );
         break;
       }

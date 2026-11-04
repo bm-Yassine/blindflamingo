@@ -398,7 +398,7 @@ for (const map of MAPS) {
   // Deliberate stretch goals random play will not stumble into — one needs a
   // player who saves gold on purpose, the other a player who actually steers
   // for a pole. Both are proven reachable by construction below.
-  const STRETCH = new Set(['fullCrew', 'whereItHolds']);
+  const STRETCH = new Set(['fullCrew', 'whereItHolds', 'readTheDrain']);
   const never = ACHIEVEMENTS.filter((a) => !seen.has(a.id) && !STRETCH.has(a.id)).map((a) => a.id);
   console.log(
     `achievements earned at least once: ${seen.size}/${ACHIEVEMENTS.length}` +
@@ -419,6 +419,35 @@ for (const map of MAPS) {
     'Full Crew unreachable even with three companions',
   );
   console.log(`Full Crew reachable: ${companions.length} companions exist, none for sale`);
+}
+
+// Caldrin's title needs a captain who stands in the Vent and reads it, which a
+// random walker only does by accident (median 4 deliberate, and the sweep rarely
+// has him there with the power ready). Prove it by construction.
+{
+  const game = Game.newGame('caldera', [{ name: 'Caldrin', characterId: 'caldrin' }]);
+  const p = game.player;
+  p.islandId = game.mapDef.ventId!;
+
+  // away from the Vent there are no tubes, so it must not fire or cost anything
+  p.islandId = game.mapDef.holds![0].seat;
+  const away = game.useAbility();
+  check(p.stats.shaftsRead === 0, 'Walk the Tubes fired on an island with no tubes under it');
+  check(p.abilityCooldown === 0, 'a power that did nothing still went on cooldown');
+  check(away.notes.join(' ').includes('no tubes'), 'Caldrin was not told why nothing happened');
+
+  p.islandId = game.mapDef.ventId!;
+  for (let i = 0; i < 5; i++) {
+    p.abilityCooldown = 0;
+    game.useAbility();
+  }
+  check(p.stats.shaftsRead === 5, `five readings should count, got ${p.stats.shaftsRead}`);
+  check(p.deepDoorOpen, 'reading the shafts did not tell him which goes down');
+  check(
+    earnedBy(p, game.state).some((a) => a.id === 'readTheDrain'),
+    'Read the Drain unreachable even after five readings',
+  );
+  console.log(`Read the Drain reachable: ${p.stats.shaftsRead} readings, and none wasted off-map`);
 }
 
 // Sila's title needs a captain who steers for a pole on purpose, which a random

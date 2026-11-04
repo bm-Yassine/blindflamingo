@@ -199,10 +199,16 @@ export const MAPS: MapDef[] = [
     chambers: ['cn11', 'cn12', 'cs11', 'cs12'],
     ventId: 'cv',
     deepIsles: ['cd1', 'cd2', 'cd3'],
-    // Measured, not guessed. 40 gold was unpayable on a map where a captain
-    // finishes on about twenty, so the dockers came down to 24.
-    ventDoorCost: 24,
-    ventRevealChance: 0.18,
+    // Measured, not guessed, and twice. 40 gold was unpayable on a map where a
+    // captain finishes on about twenty; 24 was still steep enough that nobody
+    // ever took the deal, so the "or pay" branch may as well not have existed.
+    // 15 is about one good village and makes it a real choice.
+    //
+    // The reveal chance went 0.18 -> 0.35 for the same reason it matters: every
+    // spin spent waiting for the dark to let something slip is a captain stuck
+    // in a hole, and the wait was most of why Caldrin ran away with this map.
+    ventDoorCost: 15,
+    ventRevealChance: 0.35,
     islands: [
       // ---------------------------------------------------------- north ring
       { id: 'cn1', type: 'home', name: 'Emberhold', blurb: 'Forge-smoke, iron roofs, and a nest the dragonborn have kept warm for a bird that has never come.', seed: 101, half: 'north', hold: 'Dragonborn' },

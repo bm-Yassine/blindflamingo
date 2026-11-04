@@ -340,6 +340,13 @@ p { margin: 0.4em 0; }
 .char-card .taken-by { font-weight: 700; color: var(--pink-deep); }
 .guide-char .map-locked { margin: 2px 0 0; font-size: 0.78em; }
 
+/* where this captain has to bring the bird — different for every captain on
+   the maps with holds or chosen ports, so it cannot be left implied */
+.home-note { font-size: 0.82rem; opacity: 0.8; margin-top: 2px; }
+.home-note small { opacity: 0.7; }
+
+.tagline-sub { margin: -6px 0 0; opacity: 0.62; font-size: 0.86rem; font-style: italic; }
+
 /* home ports: same cards, fewer of them, no portrait */
 .port-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .port-card {

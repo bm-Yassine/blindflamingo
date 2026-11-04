@@ -1067,7 +1067,6 @@ function characterArt(id: string): string {
 
     // ------------------------------------------------------- tiefling
     case 'myrrha':
-    default:
       return `
         <path d="M-30 52 Q -30 22 0 22 Q 30 22 30 52 Z" fill="#6d4a7d"/>
         <path d="M-13 22 Q 0 31 13 22 L 9 52 L -9 52 Z" fill="#8a5ca0"/>
@@ -1099,6 +1098,95 @@ function characterArt(id: string): string {
           <circle cx="31" cy="18" r="9" fill="#ffd97a" stroke="#e8b84a" stroke-width="2"/>
           <text x="31" y="22.5" text-anchor="middle" font-size="11" font-family="Georgia, serif" fill="#8a6d3b">?</text>
         </g>`;
+
+    // ----------------------------------------------------- salamandrin
+    case 'caldrin':
+      return `
+        <!-- shoulders: cooling lava, cracked and lit from inside -->
+        <path d="M-30 52 Q -30 22 0 22 Q 30 22 30 52 Z" fill="#3a2f33"/>
+        <path d="M-18 52 L-14 30 M4 52 L1 28 M20 50 L15 30" stroke="#ff7a3d" stroke-width="1.6" opacity="0.55" class="pulse"/>
+        <!-- crest down the back of the skull -->
+        <path d="M0 -34 Q 10 -30 12 -18 Q 6 -26 0 -26 Q -6 -26 -12 -18 Q -10 -30 0 -34 Z" fill="#2a2126"/>
+        <!-- head: blunt, wide-jawed, no hair -->
+        <path d="M-21 -8 Q -21 -30 0 -30 Q 21 -30 21 -8 Q 21 14 0 19 Q -21 14 -21 -8 Z" fill="#453a3e"/>
+        <!-- hide plates, with the glow coming up through the seams -->
+        <path d="M-21 -6 Q 0 -12 21 -6 M-19 4 Q 0 -1 19 4" stroke="#ff7a3d" stroke-width="1.1" fill="none" opacity="0.45"/>
+        <path d="M-10 -30 L-8 -12 M10 -30 L8 -12" stroke="#2a2126" stroke-width="1.6" opacity="0.8"/>
+        <!-- brow ridge -->
+        <path d="M-16 -11 Q -9 -15 -4 -10 M16 -11 Q 9 -15 4 -10" stroke="#2a2126" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        <!-- eyes: molten, and the only bright thing in the picture -->
+        <ellipse cx="-8" cy="-3" rx="3.2" ry="2.6" fill="#ff9d5c"/>
+        <ellipse cx="8" cy="-3" rx="3.2" ry="2.6" fill="#ff9d5c"/>
+        <path d="M-10.5 -3 L-5.5 -3 M5.5 -3 L10.5 -3" stroke="#2a1a18" stroke-width="1.5"/>
+        <!-- nostril slits and a wide flat mouth -->
+        <path d="M-3 4 L-2 6 M3 4 L2 6" stroke="#2a2126" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M-9 11 Q 0 14 9 11" stroke="#2a2126" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <!-- he carries no lantern. He has never needed one. -->
+        <g class="pulse">
+          <circle cx="-33" cy="30" r="3" fill="#ff7a3d" opacity="0.5"/>
+          <circle cx="-33" cy="30" r="7" fill="#ff7a3d" opacity="0.18"/>
+          <circle cx="33" cy="16" r="2.4" fill="#ff9d5c" opacity="0.45"/>
+          <circle cx="33" cy="16" r="6" fill="#ff9d5c" opacity="0.15"/>
+        </g>`;
+
+    // ------------------------------------------- human, out of Lisbon
+    case 'ines':
+      return `
+        <!-- salt-stiff coat, collar up -->
+        <path d="M-30 52 Q -30 22 0 22 Q 30 22 30 52 Z" fill="#2f4858"/>
+        <path d="M-13 22 Q 0 33 13 22 L 9 52 L -9 52 Z" fill="#e8e0cf"/>
+        <path d="M-13 22 Q -20 26 -22 38 L -14 36 Z" fill="#24384a"/>
+        <path d="M13 22 Q 20 26 22 38 L 14 36 Z" fill="#24384a"/>
+        <!-- hair, pinned back out of the wind -->
+        <path d="M-21 -10 Q -23 -33 0 -33 Q 23 -33 21 -10 Q 14 -25 0 -24 Q -14 -25 -21 -10 Z" fill="#3a2e28"/>
+        <path d="M18 -16 Q 30 -8 27 8 L 20 2 Q 22 -8 18 -14 Z" fill="#3a2e28"/>
+        <!-- head -->
+        <path d="M-19 -8 Q -19 -28 0 -28 Q 19 -28 19 -8 Q 19 13 0 18 Q -19 13 -19 -8 Z" fill="#e3bd98"/>
+        <!-- a weathered squint: she has spent her life looking at horizons -->
+        <path d="M-14 -9 L-5 -8 M14 -9 L5 -8" stroke="#a8825f" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="-7" cy="-2" r="2.6" fill="#3f4a2f"/><circle cx="7" cy="-2" r="2.6" fill="#3f4a2f"/>
+        <circle cx="-6" cy="-3" r="0.9" fill="#fff8ec"/><circle cx="8" cy="-3" r="0.9" fill="#fff8ec"/>
+        <path d="M-13 -4 q 3 3 1 6 M13 -4 q -3 3 -1 6" stroke="#c79b73" stroke-width="1" fill="none" opacity="0.8"/>
+        <path d="M-5 9 Q 0 12 5 9" stroke="#b8806b" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        <!-- brass dividers, held the way you hold a tool you trust -->
+        <g stroke="#e3b23c" stroke-width="2.4" fill="none" stroke-linecap="round">
+          <path d="M-30 46 L-24 20"/>
+          <path d="M-30 46 L-36 22"/>
+        </g>
+        <circle cx="-30" cy="47" r="2.6" fill="#e3b23c"/>
+        <!-- a corner of the chart she has corrected herself -->
+        <path d="M22 30 L38 26 L40 46 L24 50 Z" fill="#f0e6cf" stroke="#c2b393" stroke-width="1.2"/>
+        <path d="M26 36 Q 32 33 37 37 M26 42 Q 31 39 36 43" stroke="#8a7d5c" stroke-width="0.9" fill="none"/>`;
+
+    // ---------------------------------------- human, out of Greenland
+    case 'sila':
+      return `
+        <!-- sealskin parka, hood DOWN: she is reading the water, not hiding from it -->
+        <path d="M-30 52 Q -30 22 0 22 Q 30 22 30 52 Z" fill="#5c7d8a"/>
+        <path d="M-30 52 Q -32 30 -20 22 Q -26 34 -24 52 Z" fill="#dff1f7" opacity="0.5"/>
+        <path d="M30 52 Q 32 30 20 22 Q 26 34 24 52 Z" fill="#dff1f7" opacity="0.5"/>
+        <!-- the hood, pushed back behind the shoulders -->
+        <path d="M-24 24 Q -30 6 -18 -2 Q -22 12 -16 24 Z" fill="#48646f"/>
+        <path d="M24 24 Q 30 6 18 -2 Q 22 12 16 24 Z" fill="#48646f"/>
+        <!-- hair, dark and straight, cut at the jaw -->
+        <path d="M-21 -10 Q -23 -33 0 -33 Q 23 -33 21 -10 L 21 8 Q 16 -20 0 -23 Q -16 -20 -21 8 Z" fill="#241f28"/>
+        <!-- head -->
+        <path d="M-19 -8 Q -19 -28 0 -28 Q 19 -28 19 -8 Q 19 13 0 18 Q -19 13 -19 -8 Z" fill="#d9ab86"/>
+        <!-- frost in the eyebrows -->
+        <path d="M-14 -10 L-5 -9 M14 -10 L5 -9" stroke="#f2f8fb" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="-7" cy="-2" r="2.6" fill="#2f2820"/><circle cx="7" cy="-2" r="2.6" fill="#2f2820"/>
+        <circle cx="-6" cy="-3" r="0.9" fill="#fff8ec"/><circle cx="8" cy="-3" r="0.9" fill="#fff8ec"/>
+        <path d="M-5 9 Q 0 12 5 9" stroke="#b07f68" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        <!-- breath, in air that cold -->
+        <g class="sway" opacity="0.45">
+          <ellipse cx="14" cy="14" rx="5" ry="3" fill="#f2f8fb"/>
+          <ellipse cx="22" cy="10" rx="3.4" ry="2.2" fill="#f2f8fb" opacity="0.7"/>
+        </g>` +
+        // a penguin that has decided she is worth following
+        penguinFigure(-31, 50, 0.52, 'waddle waddle-2');
+
+    default:
+      return '';
   }
 }
 

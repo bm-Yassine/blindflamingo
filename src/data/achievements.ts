@@ -39,10 +39,13 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'armRemembers',
     name: 'The Arm Remembers',
-    description: 'Let the curse decide six duels.',
+    description: 'Let the curse decide nine duels.',
     characterId: 'kaelen',
     rare: true,
-    earned: (p) => p.stats.gripWins >= 6,
+    // 6 -> 9. The curse no longer settles duels for the Flamingo, which changed
+    // the shape of this: his gold duels now come round often enough that six
+    // was reached in 59% of voyages. Nine is 42%, back in line with the others.
+    earned: (p) => p.stats.gripWins >= 9,
   },
   {
     id: 'everyLeaf',
