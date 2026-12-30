@@ -81,7 +81,51 @@ for (const size of [120, 152, 167, 180]) {
   await png(content, size, `apple-touch-icon-${size}.png`);
 }
 
+// Browsers that can't read an SVG tab icon ask for /favicon.ico instead. The
+// format is a small header followed by embedded PNGs, which sharp can't write.
+async function ico(svg, sizes) {
+  const pngs = await Promise.all(sizes.map((s) => sharp(svg).resize(s, s).png().toBuffer()));
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(1, 2); // 1 = icon
+  header.writeUInt16LE(sizes.length, 4);
+  let offset = 6 + sizes.length * 16;
+  const entries = pngs.map((png, i) => {
+    const entry = Buffer.alloc(16);
+    entry.writeUInt8(sizes[i], 0); // width
+    entry.writeUInt8(sizes[i], 1); // height
+    entry.writeUInt16LE(1, 4); // colour planes
+    entry.writeUInt16LE(32, 6); // bits per pixel
+    entry.writeUInt32LE(png.length, 8);
+    entry.writeUInt32LE(offset, 12);
+    offset += png.length;
+    return entry;
+  });
+  return Buffer.concat([header, ...entries, ...pngs]);
+}
+await writeFile(new URL('favicon.ico', outDir), await ico(content, [16, 32, 48]));
+console.log('  wrote public/favicon.ico  (16/32/48)');
+
 // a crisp SVG favicon too
 await writeFile(new URL('favicon.svg', outDir), scene(CONTENT_SCALE));
 console.log('  wrote public/favicon.svg');
+
+// The card a chat app or LinkedIn shows when someone pastes the link: the same
+// sky, with the bird on the left and the title beside it.
+const card = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd9a0"/><stop offset="1" stop-color="#ffb0c8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#sky)"/>
+  <circle cx="300" cy="250" r="150" fill="#ffedb8" opacity="0.9"/>
+  <ellipse cx="290" cy="548" rx="170" ry="20" fill="#7fb3d5" opacity="0.55"/>
+  ${flamingo(222, 540, 5.6)}
+  <g font-family="Georgia, serif">
+    <text x="490" y="312" font-size="80" font-weight="700" fill="#3a314d">Blind<tspan fill="#d9608a">Flamingo</tspan></text>
+    <text x="494" y="376" font-size="34" font-style="italic" fill="#6b5a78">The map lives only in your head.</text>
+  </g>
+</svg>`;
+await writeFile(new URL('og.png', outDir), await sharp(Buffer.from(card)).resize(1200, 630).png().toBuffer());
+console.log('  wrote public/og.png  (1200x630)');
 console.log('icons done.');

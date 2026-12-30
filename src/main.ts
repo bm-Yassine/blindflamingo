@@ -1,4 +1,5 @@
 import './style.css';
+import { inject } from '@vercel/analytics';
 import { Game } from './engine/game';
 import { loadGame, clearSave } from './engine/state';
 import { menuScreen } from './ui/menu';
@@ -8,6 +9,8 @@ import { gameoverScreen } from './ui/gameover';
 import { guideScreen } from './ui/guide';
 import { startMusic } from './ui/sound';
 import { syncBackdrop, watchBackdrop } from './ui/backdrop';
+
+inject(); // page views; does nothing when the game is played offline
 
 const app = document.getElementById('app')!;
 

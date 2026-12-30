@@ -9,6 +9,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
+        'favicon.ico',
         'favicon.svg',
         'apple-touch-icon-120.png',
         'apple-touch-icon-152.png',
@@ -50,6 +51,8 @@ export default defineConfig({
       workbox: {
         // precache everything, including the music, so the game works with no network
         globPatterns: ['**/*.{js,css,html,svg,png,ogg,woff,woff2}'],
+        // only link previews ever ask for this one
+        globIgnores: ['**/node_modules/**/*', 'og.png'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
     }),
